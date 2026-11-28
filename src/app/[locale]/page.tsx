@@ -249,7 +249,9 @@ export default async function HomePage() {
                     </p>
                     <p className="text-sm text-[#5B5068]">{t("moodbow.tagline")}</p>
                     <div className="relative z-10 mt-1.5 flex flex-wrap gap-1.5">
-                      <StoreChip href={MOODBOW_APP_STORE_URL} label="Moodbow: App Store">App Store</StoreChip>
+                      {MOODBOW_APP_STORE_URL && (
+                        <StoreChip href={MOODBOW_APP_STORE_URL} label="Moodbow: App Store">App Store</StoreChip>
+                      )}
                       <StoreChip href={MOODBOW_PLAY_URL} label="Moodbow: Google Play">Google Play</StoreChip>
                     </div>
                   </div>
@@ -347,7 +349,7 @@ export default async function HomePage() {
                   alt={t("logoAlt", { name: "SolvyMed" })}
                   width={433}
                   height={200}
-                  className="h-14 w-auto"
+                  className="h-16 w-auto"
                 />
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-[#A9D6EC] ring-1 ring-white/15">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
@@ -445,7 +447,9 @@ export default async function HomePage() {
 
               <div className="relative mt-auto pt-8">
                 <div className="flex flex-wrap items-center gap-3">
-                  <AppStoreBadge href={MOODBOW_APP_STORE_URL} focusClass="focus-visible:ring-[#A8456A] focus-visible:ring-offset-[#FBF6F1]" />
+                  {MOODBOW_APP_STORE_URL && (
+                    <AppStoreBadge href={MOODBOW_APP_STORE_URL} focusClass="focus-visible:ring-[#A8456A] focus-visible:ring-offset-[#FBF6F1]" />
+                  )}
                   <GooglePlayBadge
                     href={MOODBOW_PLAY_URL}
                     locale={locale}
