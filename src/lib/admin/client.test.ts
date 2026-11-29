@@ -6,8 +6,8 @@ import contract from "../../../contracts/admin-suggestions.json";
 import { configuredApps, fixturesOn, list, markRead, reply } from "./client";
 import { type Item, isItem, isListResponse, listRequest } from "./contract";
 
-// The apps' file, byte for byte (each app keeps the same contracts/admin-suggestions.json, contract v2.2).
-const CONTRACT_SHA256 = "f335110adbb83094da3cf86fe8b813f251815ec497abfdb549eb848ccea3c699";
+// The apps' file, byte for byte (each app keeps the same contracts/admin-suggestions.json, contract v2.3).
+const CONTRACT_SHA256 = "4859859005a94ff03b287238c0a706b681e999f5d9725409dcbc1d5cf1fe1506";
 const KEY = "k".repeat(40);
 const ENV = { ADMIN_SUGGESTIONS_URL_MOODBOW: "https://example-ref.supabase.co", ADMIN_SUGGESTIONS_KEY_MOODBOW: KEY, VERCEL_ENV: "production" } as unknown as NodeJS.ProcessEnv;
 
@@ -29,7 +29,7 @@ function fakeFetch(ex: Exchange) {
 }
 
 describe("the contract file", () => {
-  it("is byte-equal to the apps' contract v2.2", () => {
+  it("is byte-equal to the apps' contract v2.3", () => {
     expect(createHash("sha256").update(readFileSync("contracts/admin-suggestions.json")).digest("hex")).toBe(CONTRACT_SHA256);
   });
   it("every fixture item passes the item check, and every 200 list answer the list check", () => {
@@ -75,10 +75,16 @@ describe("the client, server to server", () => {
   });
 
   it("errors come back as the contract's codes", async () => {
-    for (const [start, error] of [["a browser request", "forbidden"], ["a wrong key", "unauthorized"], ["an unknown action", "invalid_value"], ["an unknown id", "not_found"]] as const) {
+    for (const [start, error] of [["a browser request", "forbidden"], ["a wrong key", "unauthorized"], ["an unknown action", "invalid_value"], ["an unknown id", "not_found"], ["the function's key configured shorter", "not_configured"], ["a bad key from that limited address", "rate_limited"]] as const) {
       const ex = byName(start);
       expect(await markRead("moodbow", "5a000000-0000-4000-8000-000000000001", { env: ENV, fetchImpl: fakeFetch(ex).impl }), start).toEqual({ ok: false, error });
     }
+  });
+
+  it("a correct key is never rate-limited (v2.3, key first): the limited address's good request is an ordinary answer", async () => {
+    const ex = byName("a correct key from an address that is limited");
+    expect(ex.response.status).toBe(200);
+    expect(await markRead("moodbow", String(ex.request.body.id), { env: ENV, fetchImpl: fakeFetch(ex).impl })).toEqual({ ok: true, value: true });
   });
 
   it("an answer that breaks the schema, or names another app, is refused, never shown", async () => {

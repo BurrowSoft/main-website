@@ -13,8 +13,9 @@ const resolve = (body: Record<string, unknown>) =>
 beforeEach(() => resetFixtures());
 
 describe("the fixture stand-in", () => {
-  // The exchanges about headers (Origin, keys) are the real function's; the stand-in has no network.
-  const exchanges = (contract.fixtures.exchanges as unknown as Exchange[]).filter((e) => e.request.headers["x-admin-key"] === "<the key>" && !("Origin" in e.request.headers));
+  // The exchanges about headers (Origin, keys) and the function's own state (`given`: its rate limit, its configured
+  // key) are the real function's; the stand-in has no network and no such state.
+  const exchanges = (contract.fixtures.exchanges as unknown as (Exchange & { given?: unknown })[]).filter((e) => e.request.headers["x-admin-key"] === "<the key>" && !("Origin" in e.request.headers) && !("given" in e));
   for (const ex of exchanges) {
     it(ex.name, () => {
       resetFixtures();
