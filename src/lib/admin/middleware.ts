@@ -10,7 +10,7 @@ import { type NextRequest, NextResponse } from "next/server";
 export const isAdminPath = (pathname: string) => pathname === "/admin" || pathname.startsWith("/admin/");
 
 // Sign-in is set up: the session secret, the OAuth app, the one allowed account and this site's origin. Until all of
-// them are set (Vitor sets them after the merge), /admin and its sign-in endpoints are a plain 404 everywhere.
+// them are set (they are set after the merge), /admin and its sign-in endpoints are a plain 404 everywhere.
 export function adminConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
   return (
     (env.AUTH_SECRET?.length ?? 0) >= 32 &&
