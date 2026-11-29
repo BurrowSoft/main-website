@@ -1,6 +1,6 @@
 {
   "contract": "admin-suggestions",
-  "version": 2,
+  "version": 2.1,
   "about": "The API of an app's suggestions inbox. Each app's Supabase project runs an `admin-suggestions` edge function with this API; an admin site calls it from its own server code only, never from a browser. Every project that implements or calls this API keeps a byte-equal copy of this file.",
   "transport": {
     "method": "POST",
@@ -10,7 +10,7 @@
     "server_to_server": "A request with an `Origin` header, or with a `Sec-Fetch-Mode` header whose value is not `navigate`, gets 403 forbidden before the key is checked (a preflight OPTIONS included). No CORS headers are ever sent, on any response.",
     "auth_header": "x-admin-key",
     "auth": "The app's own secret ADMIN_SUGGESTIONS_KEY (at least 32 random bytes; a different value per app), compared in constant time. A missing, empty or wrong key gets the same 401 with the same body, every time.",
-    "rate_limit": "401s are rate limited per client address: after 10 in 10 minutes, 429 until the window passes (the same body each time). The address is the first hop of `x-forwarded-for` as the Supabase Edge gateway sets it. An address is kept at most 10 minutes, for this count only. The caller's own server address can be limited by its own bad keys; a correct key from a limited address still gets 429 until the window passes.",
+    "rate_limit": "401s are rate limited per client address: after 10 in 10 minutes, 429 until the window passes (the same body each time). The address is the first hop of `x-forwarded-for` as the Supabase Edge gateway sets it. The address is stored only as a keyed hash (HMAC-SHA-256 under a server secret, never the address or a plain hash), for this count only, and each stored entry is deleted at most 20 minutes after it was made. The caller's own server address can be limited by its own bad keys; a correct key from a limited address still gets 429 until the window passes.",
     "check_order": "403 forbidden, then 429 rate_limited, then 401 unauthorized, then 405 method_not_allowed, then 400 invalid_value, then 404 not_found.",
     "scope": "The three actions below, on the app's suggestions table only: no user lookups, no other tables, no writes beyond a status and a reply.",
     "logs": "Counts, ids and codes only; never a suggestion's or a reply's text, never a key, never an address."
