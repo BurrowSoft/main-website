@@ -1,6 +1,7 @@
 import createMiddleware from "next-intl/middleware";
 import { type NextRequest, NextResponse } from "next/server";
 import { routing } from "./i18n/routing";
+import { adminMiddleware, isAdminPath } from "./lib/admin/middleware";
 
 const COUNTRY_LOCALE: Record<string, string> = {
   TH: "th",
@@ -30,6 +31,8 @@ function pathLocale(pathname: string): string | null {
 
 export function middleware(req: NextRequest) {
   const { pathname, searchParams } = req.nextUrl;
+  // /admin (English only, signed in): its own headers and gate, never a language or country redirect.
+  if (isAdminPath(pathname)) return adminMiddleware(req);
   const explicit = pathLocale(pathname);
 
   if (searchParams.get("dev") === "1") {

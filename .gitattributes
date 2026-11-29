@@ -1,0 +1,2 @@
+# Shared contracts are byte-equal copies of the apps' files: never convert their line endings.
+/contracts/** -text
