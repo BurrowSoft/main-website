@@ -6,6 +6,7 @@
 //   NEXTAUTH_URL         this site's origin on Production (the OAuth callback's base)
 // Sign-in refuses every other account. The session is a signed JWT in an HttpOnly, Secure, SameSite=Strict cookie
 // that lasts 8 hours. Every page, server action and route handler that touches suggestions calls isAdmin() itself.
+import "server-only";
 import type { NextAuthOptions, Session } from "next-auth";
 import { getServerSession } from "next-auth";
 import GitHubProvider from "next-auth/providers/github";

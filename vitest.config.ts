@@ -6,7 +6,13 @@ import { defineConfig } from "vitest/config";
 // next-intl is inlined: its ESM build imports "next/server" without an extension, which Node can't resolve alone.
 export default defineConfig({
   oxc: { jsx: { runtime: "automatic" } },
-  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  // "server-only" is Next's own (see src/server-only.d.ts): in tests, its empty server build.
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      "server-only": fileURLToPath(new URL("./node_modules/next/dist/compiled/server-only/empty.js", import.meta.url)),
+    },
+  },
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],

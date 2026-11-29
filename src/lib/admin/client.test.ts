@@ -6,8 +6,8 @@ import contract from "../../../contracts/admin-suggestions.json";
 import { configuredApps, fixturesOn, list, markRead, reply } from "./client";
 import { type Item, isItem, isListResponse, listRequest } from "./contract";
 
-// The apps' file, byte for byte (each app keeps the same contracts/admin-suggestions.json, contract v2.1).
-const CONTRACT_SHA256 = "0305f285a05a8f921ea7fb373920db1dfebc61e4da8e9ddc581e908422510758";
+// The apps' file, byte for byte (each app keeps the same contracts/admin-suggestions.json, contract v2.2).
+const CONTRACT_SHA256 = "f335110adbb83094da3cf86fe8b813f251815ec497abfdb549eb848ccea3c699";
 const KEY = "k".repeat(40);
 const ENV = { ADMIN_SUGGESTIONS_URL_MOODBOW: "https://example-ref.supabase.co", ADMIN_SUGGESTIONS_KEY_MOODBOW: KEY, VERCEL_ENV: "production" } as unknown as NodeJS.ProcessEnv;
 
@@ -29,7 +29,7 @@ function fakeFetch(ex: Exchange) {
 }
 
 describe("the contract file", () => {
-  it("is byte-equal to the apps' contract v2.1", () => {
+  it("is byte-equal to the apps' contract v2.2", () => {
     expect(createHash("sha256").update(readFileSync("contracts/admin-suggestions.json")).digest("hex")).toBe(CONTRACT_SHA256);
   });
   it("every fixture item passes the item check, and every 200 list answer the list check", () => {

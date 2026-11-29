@@ -4,6 +4,7 @@
 //   ADMIN_SUGGESTIONS_KEY_<APP>  the app's own ADMIN_SUGGESTIONS_KEY
 // An app with either one missing isn't offered. ADMIN_SUGGESTIONS_FIXTURES=1 (never on Production) answers from the
 // contract's fixtures instead, so the page can be walked with no keys at all.
+import "server-only";
 import {
   type App,
   type ApiError,
@@ -36,8 +37,8 @@ export function configuredApps(env: NodeJS.ProcessEnv = process.env): App[] {
   });
 }
 
-// One POST to an app's function. Server to server: no Origin, no Sec-Fetch-* headers (the function refuses a
-// request that carries them), no cookies, nothing cached.
+// One POST to an app's function. Server to server: no Origin, no Sec-Fetch-Site (the function refuses a request
+// that carries either, contract v2.2; the sec-fetch-mode that Node's fetch adds is allowed), no cookies, nothing cached.
 async function call(app: App, body: Request, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch): Promise<{ status: number; json: unknown } | null> {
   if (fixturesOn(env)) return fixtureCall(body);
   const url = env[`ADMIN_SUGGESTIONS_URL_${app.toUpperCase()}`];
