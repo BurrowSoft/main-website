@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { middleware } from "../../middleware";
 import { adminAllowed, adminCsp, adminMiddleware, isAdminPath } from "./middleware";
 
-const env = (e: Record<string, string>) => e as unknown as NodeJS.ProcessEnv;
+// Test values only: what sign-in needs before /admin answers at all.
+const SET = { AUTH_SECRET: "s".repeat(32), AUTH_GITHUB_ID: "client-id", AUTH_GITHUB_SECRET: "client-secret", ADMIN_GITHUB_ID: "12345", NEXTAUTH_URL: "https://example.invalid" };
+const env = (e: Record<string, string>) => ({ ...SET, ...e }) as unknown as NodeJS.ProcessEnv;
 const req = (path: string, headers: Record<string, string> = {}) => new NextRequest(new URL(path, "https://burrowsoft.com"), { headers });
 
 describe("/admin in the middleware", () => {
@@ -13,6 +15,18 @@ describe("/admin in the middleware", () => {
     expect(adminAllowed(env({ VERCEL_ENV: "preview", ADMIN_ON_PREVIEW: "1" }))).toBe(true);
     expect(adminAllowed(env({ NODE_ENV: "development" }))).toBe(true);
     expect(adminAllowed(env({ NODE_ENV: "production" }))).toBe(false);
+  });
+
+  it("fails closed on Production until sign-in is fully set: each missing or malformed value alone means 404", () => {
+    expect(adminAllowed({ VERCEL_ENV: "production" } as unknown as NodeJS.ProcessEnv)).toBe(false);
+    for (const [k, bad] of [["AUTH_SECRET", "short"], ["AUTH_GITHUB_ID", " "], ["AUTH_GITHUB_SECRET", ""], ["ADMIN_GITHUB_ID", "a-login"], ["NEXTAUTH_URL", "http://example.invalid"]] as const) {
+      expect(adminAllowed(env({ VERCEL_ENV: "production", [k]: bad })), k).toBe(false);
+      const { [k]: _gone, ...rest } = SET;
+      expect(adminAllowed({ ...rest, VERCEL_ENV: "production" } as unknown as NodeJS.ProcessEnv), k).toBe(false);
+    }
+    const res = adminMiddleware(req("/admin/sign-in"), { VERCEL_ENV: "production" } as unknown as NodeJS.ProcessEnv);
+    expect(res.status).toBe(404);
+    expect(res.headers.get("Content-Security-Policy")).toBeNull();
   });
 
   it("answers 404 where it isn't allowed, with noindex and no-store", () => {

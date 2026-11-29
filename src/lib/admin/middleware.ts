@@ -1,6 +1,7 @@
 // /admin's own path through the middleware: never the language and country redirects, and always:
-//   - 404 where admin isn't allowed: everywhere but Production, unless ADMIN_ON_PREVIEW=1 is set for a Preview that
-//     Vercel Authentication protects (and then only with fixtures or staging keys, never Production's);
+//   - 404 until sign-in is fully configured (adminConfigured), and where admin isn't allowed: everywhere but
+//     Production, unless ADMIN_ON_PREVIEW=1 is set for a Preview that Vercel Authentication protects (and
+//     then only with fixtures, never Production's keys);
 //   - a strict Content-Security-Policy with a per-request nonce (Next puts it on its own scripts): no inline
 //     scripts without it, no third-party hosts, no frames, forms only to this site;
 //   - X-Robots-Tag noindex and Cache-Control no-store on every admin response.
@@ -8,7 +9,20 @@ import { type NextRequest, NextResponse } from "next/server";
 
 export const isAdminPath = (pathname: string) => pathname === "/admin" || pathname.startsWith("/admin/");
 
+// Sign-in is set up: the session secret, the OAuth app, the one allowed account and this site's origin. Until all of
+// them are set (Vitor sets them after the merge), /admin and its sign-in endpoints are a plain 404 everywhere.
+export function adminConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (
+    (env.AUTH_SECRET?.length ?? 0) >= 32 &&
+    !!env.AUTH_GITHUB_ID?.trim() &&
+    !!env.AUTH_GITHUB_SECRET?.trim() &&
+    /^[0-9]+$/.test(env.ADMIN_GITHUB_ID?.trim() ?? "") &&
+    /^https:\/\/[^/]+$/.test(env.NEXTAUTH_URL ?? "")
+  );
+}
+
 export function adminAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (!adminConfigured(env)) return false;
   if (env.VERCEL_ENV === "production") return true;
   if (env.VERCEL_ENV === "preview") return env.ADMIN_ON_PREVIEW === "1";
   return env.NODE_ENV === "development";
