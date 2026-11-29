@@ -13,7 +13,16 @@ const ordered = () => [...items].sort((a, b) => (a.created_at === b.created_at ?
 const now = () => new Date().toISOString().replace(/\.(\d{3})Z$/, ".$1000Z");
 const bad = { status: 400, json: { error: "invalid_value" } };
 
+const FIELDS: Record<string, readonly string[]> = {
+  list: ["action", "status", "before", "before_id", "limit"],
+  read: ["action", "id"],
+  reply: ["action", "id", "body"],
+};
+
 export function fixtureCall(req: Request): { status: number; json: unknown } {
+  // An unknown action or an unknown field is invalid_value, as the contract says.
+  const allowed = FIELDS[(req as { action?: unknown }).action as string];
+  if (!allowed || !Object.keys(req).every((k) => allowed.includes(k))) return bad;
   if (req.action === "list") {
     const { status, before, before_id, limit = 20 } = req;
     if ((status !== undefined && !isStatus(status)) || (before !== undefined && !isTime(before)) || (before_id !== undefined && (!isUuid(before_id) || before === undefined))) return bad;

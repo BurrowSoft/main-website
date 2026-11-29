@@ -30,10 +30,11 @@ export default async function Suggestions({ searchParams }: { searchParams: Prom
   if (!(await isAdmin())) redirect("/admin/sign-in");
   const q = await searchParams;
   const apps = configuredApps();
-  if (apps.length === 0) {
+  const first = apps[0];
+  if (!first) {
     return <p>No app is connected yet.</p>;
   }
-  const app: App = isApp(q.app) && apps.includes(q.app) ? q.app : apps[0];
+  const app: App = isApp(q.app) && apps.includes(q.app) ? q.app : first;
   const status: Status | null = isStatus(q.status) ? q.status : null;
   const unread = await Promise.all(apps.map(async (a) => ({ app: a, result: await list(a, { action: "list", status: "unread", limit: 50 }) })));
   const page = await list(app, listRequest({ status, before: q.before, before_id: q.before_id }));
@@ -68,7 +69,7 @@ export default async function Suggestions({ searchParams }: { searchParams: Prom
         </a>
         {STATUSES.map((s) => (
           <a key={s} href={href({ app, status: s })} aria-current={status === s ? "page" : undefined} className={status === s ? "font-semibold underline" : "underline"}>
-            {s[0].toUpperCase() + s.slice(1)}
+            {s.charAt(0).toUpperCase() + s.slice(1)}
           </a>
         ))}
       </nav>

@@ -42,7 +42,7 @@ describe("the client, server to server", () => {
   it("sends the key and nothing a browser would: no Origin, no Sec-Fetch-*, no cookies; POST to the function", async () => {
     const { impl, calls } = fakeFetch(byName("list, the newest two"));
     await list("moodbow", listRequest({ limit: 2 }), { env: ENV, fetchImpl: impl });
-    const [{ url, init }] = calls;
+    const { url, init } = calls[0]!;
     expect(url).toBe("https://example-ref.supabase.co/functions/v1/admin-suggestions");
     expect(init.method).toBe("POST");
     const headers = new Headers(init.headers);
@@ -57,7 +57,7 @@ describe("the client, server to server", () => {
       const ex = byName(start);
       const { impl, calls } = fakeFetch(ex);
       const res = await list("moodbow", listRequest({ limit: 2, ...cursor }), { env: ENV, fetchImpl: impl });
-      expect(JSON.parse(String(calls[0].init.body))).toEqual(ex.request.body);
+      expect(JSON.parse(String(calls[0]!.init.body))).toEqual(ex.request.body);
       expect(res.ok).toBe(true);
       if (!res.ok) return;
       seen.push(...res.value.items.map((i) => i.id));

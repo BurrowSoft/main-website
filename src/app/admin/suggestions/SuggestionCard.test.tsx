@@ -12,10 +12,12 @@ describe("a suggestion's text is plain text", () => {
   it("the hostile-markup fixture renders escaped: no script, no image, no link, no bold", () => {
     const hostile = items.find((i) => i.body.includes("<script>"))!;
     const out = html(hostile);
-    expect(out).toContain("&lt;script&gt;alert(&#x27;x&#x27;)&lt;/script&gt;");
-    expect(out).not.toMatch(/<script|<img|<strong|<b>/i);
-    expect(out).not.toMatch(/<a\s/i);
-    expect(out).toContain("**bold**");
+    // The suggestion's own paragraph holds text only: every "<" from the body arrives escaped. (React may add its
+    // own form-replay script for a form action elsewhere in the markup; Next gives React's scripts the CSP nonce.)
+    const body = out.match(/<p class="whitespace-pre-wrap break-words">([\s\S]*?)<\/p>/)?.[1] ?? "";
+    expect(body).toBe("&lt;script&gt;alert(&#x27;x&#x27;)&lt;/script&gt; **bold** https://example.invalid &lt;img src=x onerror=alert(1)&gt;");
+    expect(body).not.toContain("<");
+    expect(out).not.toMatch(/<img|<a\s|<strong|<b>/i);
   });
 
   it("a reply renders as plain text too", () => {
