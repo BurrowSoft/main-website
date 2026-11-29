@@ -25,12 +25,13 @@ export type ReadRequest = { action: "read"; id: string };
 export type ReplyRequest = { action: "reply"; id: string; body: string };
 export type Request = ListRequest | ReadRequest | ReplyRequest;
 export type ListResponse = { items: Item[]; next?: string; next_id?: string };
-export type ApiError = "forbidden" | "unauthorized" | "rate_limited" | "invalid_value" | "not_found" | "method_not_allowed" | "failed";
+// not_configured (v2.3, 503): the app's own key is missing or short on its side; the inbox says that app didn't answer.
+export type ApiError = "forbidden" | "not_configured" | "unauthorized" | "rate_limited" | "invalid_value" | "not_found" | "method_not_allowed" | "failed";
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const TIME = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z$/;
 export const REPLY_MAX = 2000;
-const ERRORS: readonly ApiError[] = ["forbidden", "unauthorized", "rate_limited", "invalid_value", "not_found", "method_not_allowed", "failed"];
+const ERRORS: readonly ApiError[] = ["forbidden", "not_configured", "unauthorized", "rate_limited", "invalid_value", "not_found", "method_not_allowed", "failed"];
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const only = (o: Record<string, unknown>, keys: readonly string[]) => Object.keys(o).every((k) => keys.includes(k));
