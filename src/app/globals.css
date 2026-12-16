@@ -29,3 +29,14 @@
   background-size: 22px 22px;
   mask-image: linear-gradient(to bottom, black 30%, transparent 90%);
 }
+
+/* The Christmas look's snowflakes (components/Christmas.tsx): one slow drift into place, over within 5 s, so it needs no pause
+   button. Transform and opacity only: nothing around them moves. */
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-flake {
+    animation: christmas-settle 4.5s cubic-bezier(0.25, 0.6, 0.35, 1) backwards;
+  }
+}
+@keyframes christmas-settle {
+  from { transform: translateY(-90px) rotate(-60deg); opacity: 0; }
+}

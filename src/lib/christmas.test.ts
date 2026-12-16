@@ -1,0 +1,18 @@
+import { describe, expect, it } from "vitest";
+import { isChristmas } from "./christmas";
+
+describe("the Christmas look's dates", () => {
+  it("shows through 6 January 2027, wherever the visitor is", () => {
+    expect(isChristmas(Date.parse("2026-12-25T00:00:00Z"), true)).toBe(true);
+    expect(isChristmas(Date.parse("2027-01-06T23:59:59-12:00"), true)).toBe(true);
+  });
+
+  it("is off after it, with no release", () => {
+    expect(isChristmas(Date.parse("2027-01-07T00:00:00-12:00"), true)).toBe(false);
+    expect(isChristmas(Date.parse("2027-12-25T00:00:00Z"), true)).toBe(false);
+  });
+
+  it("the switch turns it off early", () => {
+    expect(isChristmas(Date.parse("2026-12-25T00:00:00Z"), false)).toBe(false);
+  });
+});

@@ -12,10 +12,12 @@ import {
 import { Analytics } from "@vercel/analytics/next";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
+import { MoleHat } from "@/components/Christmas";
 import { MobileNav } from "@/components/MobileNav";
 import { LanguageSelector, AppHeader } from "@burrowsoft/shared";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
+import { isChristmas } from "@/lib/christmas";
 import { BASE, SITE_NAME, SUPPORT_EMAIL, SOLVYMED_URL, MOODBOW_URL, PIGGYBOW_URL, MOLE_SITES, showPiggybow } from "@/lib/site";
 import { TRADEMARK_LINES } from "@/lib/stores";
 import "../globals.css";
@@ -121,8 +123,9 @@ export default async function LocaleLayout({
         <NextIntlClientProvider locale={locale} messages={messages}>
           <AppHeader
             logo={
-              <Link href="/" className="flex items-center">
+              <Link href="/" className="relative flex items-center">
                 <Image src="/brand/logo-header.png" alt="BurrowSoft" height={36} width={160} className="h-9 w-auto shrink-0" priority />
+                {isChristmas() && <MoleHat />}
               </Link>
             }
             right={
