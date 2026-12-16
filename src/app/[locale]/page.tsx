@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import { getLocale, getTranslations } from "next-intl/server";
 import { BurrowSoftIcon } from "@burrowsoft/shared";
+import { LightString, Snowflakes } from "@/components/Christmas";
 import { Link } from "@/i18n/navigation";
+import { isChristmas } from "@/lib/christmas";
 import {
   MOLE_SITES,
   MOODBOW_APP_STORE_URL,
@@ -166,6 +168,12 @@ export default async function HomePage() {
       <section className="relative overflow-hidden">
         <div aria-hidden="true" className="burrow-dots pointer-events-none absolute inset-0" />
         <div aria-hidden="true" className="pointer-events-none absolute -top-40 start-1/2 h-[480px] w-[720px] -translate-x-1/2 rtl:translate-x-1/2 rounded-full bg-indigo-200/40 blur-3xl" />
+        {isChristmas() && (
+          <>
+            <Snowflakes />
+            <LightString />
+          </>
+        )}
 
         <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-6 pt-14 pb-14 sm:pt-20 lg:grid-cols-[1.3fr_1fr] lg:pb-16">
           <div>
