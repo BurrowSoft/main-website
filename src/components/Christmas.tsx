@@ -24,20 +24,23 @@ export function LightString() {
   );
 }
 
-// x in % of the width, y in px. In the space above the text, and beside it where the page has side room (xl).
+// x in % of the width, y in px. In the space above the text, and beside it where the page has side room (xl). On phones the
+// headline starts at 56, so there every flake ends by 48: two of them have a higher place of their own.
 const FLAKES: { x: number; y: number; size: number; at?: string }[] = [
   { x: 4, y: 34, size: 14 },
-  { x: 17, y: 58, size: 10 },
+  { x: 17, y: 58, size: 10, at: "hidden sm:block" },
   { x: 31, y: 30, size: 11 },
   { x: 68, y: 36, size: 12 },
   { x: 83, y: 26, size: 10 },
-  { x: 94, y: 56, size: 15 },
+  { x: 94, y: 56, size: 15, at: "hidden sm:block" },
   { x: 2, y: 190, size: 16, at: "hidden xl:block" },
   { x: 5, y: 330, size: 12, at: "hidden xl:block" },
   { x: 2.5, y: 460, size: 14, at: "hidden xl:block" },
   { x: 95, y: 180, size: 12, at: "hidden xl:block" },
   { x: 97, y: 310, size: 16, at: "hidden xl:block" },
   { x: 94.5, y: 450, size: 13, at: "hidden xl:block" },
+  { x: 17, y: 37, size: 10, at: "sm:hidden" },
+  { x: 94, y: 33, size: 15, at: "sm:hidden" },
 ];
 
 /** A few thin snowflakes behind the first screen. They drift in once, for under 5 seconds, then rest (globals.css): movement that
