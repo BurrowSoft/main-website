@@ -4,6 +4,7 @@ import Image from "next/image";
 import { getLocale, getTranslations } from "next-intl/server";
 import { BurrowSoftIcon } from "@burrowsoft/shared";
 import { LightString, Snowflakes } from "@/components/Christmas";
+import { EmailText } from "@/components/EmailText";
 import { Link } from "@/i18n/navigation";
 import { isChristmas } from "@/lib/christmas";
 import {
@@ -215,11 +216,13 @@ export default async function HomePage() {
 
               <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{tNav("systems")}</p>
               <ul className="space-y-2">
-                {/* Each row: the product's name is its link, stretched over the row; the store chips sit above it. */}
+                {/* Each row: the product's name is its link, stretched over the row; the store chips sit above it.
+                    The text keeps at least calc(216px - 45vw) (72px at 320px, nothing from 480px up), so on a narrow
+                    screen the label wraps below the text instead of squeezing it. */}
                 <li>
                   <div className="relative flex flex-wrap items-center gap-[min(1rem,5.1vw)] rounded-2xl border border-[#116E99]/15 bg-[#116E99]/[0.04] p-[min(0.75rem,3.85vw)] transition-colors hover:border-[#116E99]/40 hover:bg-[#116E99]/[0.08]">
                   <Image src="/brand/solvymed/solvymed-app-icon-blue-192.png" alt="" width={48} height={48} className="h-[min(3rem,15.2vw)] w-[min(3rem,15.2vw)] shrink-0 rounded-xl" />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-[calc(216px-45vw)] flex-1">
                     <p className="font-bold text-slate-900">
                       <a
                         href={SOLVYMED_URL}
@@ -244,7 +247,7 @@ export default async function HomePage() {
                 <li>
                   <div className="relative flex flex-wrap items-center gap-[min(1rem,5.1vw)] rounded-2xl border border-[#E27D9A]/20 bg-[#FBF6F1] p-[min(0.75rem,3.85vw)] transition-colors hover:border-[#E27D9A]/50 hover:bg-[#F8EEE6]">
                   <Image src="/brand/moodbow/moodbow-app-icon-light.svg" alt="" width={48} height={48} className="h-[min(3rem,15.2vw)] w-[min(3rem,15.2vw)] shrink-0 rounded-xl ring-1 ring-[#EADFD6]" />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-[calc(216px-45vw)] flex-1">
                     <p className="font-bold text-[#2B2438]">
                       <a
                         href={MOODBOW_URL}
@@ -273,7 +276,7 @@ export default async function HomePage() {
                 <li>
                   <div className="relative flex flex-wrap items-center gap-[min(1rem,5.1vw)] rounded-2xl border border-[#F2A07B]/25 bg-[#FFF6F0] p-[min(0.75rem,3.85vw)] transition-colors hover:border-[#F2A07B]/50 hover:bg-[#FCEDE3]">
                   <Image src="/brand/piggybow/piggybow-app-icon.svg" alt="" width={48} height={48} className="h-[min(3rem,15.2vw)] w-[min(3rem,15.2vw)] shrink-0 rounded-xl ring-1 ring-[#F3DDD0]" />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-[calc(216px-45vw)] flex-1">
                     <p className="font-bold text-[#2B2438]">
                       <a
                         href={PIGGYBOW_URL}
@@ -365,7 +368,7 @@ export default async function HomePage() {
                 </span>
               </div>
 
-              <h3 className="relative mt-6 text-[min(1.5rem,9vw)]/[calc(2/1.5)] font-bold tracking-tight">{t("solvymed.tagline")}</h3>
+              <h3 className="relative mt-6 text-[min(1.5rem,max(9vw,1rem))]/[calc(2/1.5)] font-bold tracking-tight">{t("solvymed.tagline")}</h3>
               <p className="relative mt-3 leading-relaxed text-white/80">{t("solvymed.description")}</p>
 
               <ul className={`relative mt-7 grid gap-3 ${piggybow ? "lg:grid-cols-2 xl:grid-cols-1" : "lg:grid-cols-2"}`}>
@@ -430,7 +433,7 @@ export default async function HomePage() {
                 </span>
               </div>
 
-              <h3 className="relative mt-6 text-[min(1.5rem,9vw)]/[calc(2/1.5)] font-semibold tracking-tight">{t("moodbow.tagline")}</h3>
+              <h3 className="relative mt-6 text-[min(1.5rem,max(9vw,1rem))]/[calc(2/1.5)] font-semibold tracking-tight">{t("moodbow.tagline")}</h3>
               <p className="relative mt-3 leading-relaxed text-[#4A4257]">{t("moodbow.description")}</p>
 
               <ul className="relative mt-7 flex flex-wrap gap-2">
@@ -507,7 +510,7 @@ export default async function HomePage() {
                     </span>
                   </div>
 
-                  <h3 className="mt-6 text-[min(1.5rem,9vw)]/[calc(2/1.5)] font-semibold tracking-tight">{t("piggybow.tagline")}</h3>
+                  <h3 className="mt-6 text-[min(1.5rem,max(9vw,1rem))]/[calc(2/1.5)] font-semibold tracking-tight">{t("piggybow.tagline")}</h3>
                   <p className="mt-3 leading-relaxed text-[#4A4257]">{t("piggybow.description")}</p>
 
                   <div className="order-last mt-auto flex flex-wrap items-center gap-x-6 gap-y-3 pt-8 md:order-none md:mt-8 md:pt-0 xl:order-last xl:mt-auto xl:pt-8">
@@ -628,16 +631,16 @@ export default async function HomePage() {
           <div className="relative overflow-hidden rounded-3xl bg-indigo-600 px-[min(1.5rem,7.6vw)] py-14 [overflow-wrap:anywhere] text-center text-white sm:px-12 sm:py-16">
             <BurrowSoftIcon aria-hidden="true" className="pointer-events-none absolute -bottom-10 -end-6 h-56 w-56 text-white/10" />
             <p className="relative text-sm font-bold uppercase tracking-widest text-indigo-100">{tNav("contact")}</p>
-            <h2 className="relative mt-2 text-[min(1.875rem,11vw)]/[calc(2.25/1.875)] font-bold tracking-tight sm:text-4xl">{t("contact.title")}</h2>
+            <h2 className="relative mt-2 text-[min(1.875rem,max(11vw,1.125rem))]/[calc(2.25/1.875)] font-bold tracking-tight sm:text-4xl">{t("contact.title")}</h2>
             <p className="relative mx-auto mt-3 max-w-xl text-lg text-indigo-100">{t("contact.text")}</p>
             <a
               href={`mailto:${SUPPORT_EMAIL}`}
-              className="relative mt-8 inline-flex max-w-full items-center gap-2 rounded-xl bg-white px-[min(1.5rem,7.6vw)] py-3 text-base font-semibold text-indigo-700 shadow-sm transition-colors hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-600"
+              className="relative mt-8 inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-xl bg-white px-[min(1.5rem,7.6vw)] py-3 text-base font-semibold text-indigo-700 shadow-sm transition-colors hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-600"
             >
-              <svg className="h-[min(1.25rem,6.4vw)] w-[min(1.25rem,6.4vw)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+              <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.9 5.3a2 2 0 002.2 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
               </svg>
-              <span className="min-w-0 text-[min(1rem,5.6vw)]">{SUPPORT_EMAIL.split("@")[0]}@<wbr />{SUPPORT_EMAIL.split("@")[1]}</span>
+              <span className="grow basis-0 [overflow-wrap:break-word]"><EmailText email={SUPPORT_EMAIL} /></span>
             </a>
           </div>
         </div>
