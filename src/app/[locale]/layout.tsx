@@ -14,6 +14,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { MoleHat } from "@/components/Christmas";
 import { MobileNav } from "@/components/MobileNav";
+import { EmailText } from "@/components/EmailText";
 import { LanguageSelector, AppHeader } from "@burrowsoft/shared";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
@@ -124,7 +125,7 @@ export default async function LocaleLayout({
           <AppHeader
             logo={
               <Link href="/" className="relative flex items-center">
-                <Image src="/brand/logo-header.png" alt="BurrowSoft" height={36} width={160} className="h-9 w-auto shrink-0" priority />
+                <Image src="/brand/logo-header.png" alt="BurrowSoft" height={36} width={160} className="h-[min(2.25rem,11.4vw)] w-auto shrink-0" priority />
                 {isChristmas() && <MoleHat />}
               </Link>
             }
@@ -147,16 +148,16 @@ export default async function LocaleLayout({
           <footer className="border-t border-slate-800 bg-slate-900 text-white">
             <div className="mx-auto max-w-6xl px-6 py-14">
               <div className="grid gap-12 md:grid-cols-[1.1fr_1fr_1.4fr]">
-                <div>
-                  <div className="mb-4 flex items-center gap-3">
+                <div className="min-w-0">
+                  <div className="mb-4 flex flex-wrap items-center gap-3">
                     <Image src="/brand/logo-no-text-dark.png" alt="" width={40} height={40} className="h-10 w-10 rounded-xl" />
-                    <span className="text-xl font-extrabold tracking-tight">BurrowSoft</span>
+                    <span className="text-[min(1.25rem,max(7vw,1rem))]/[calc(1.75/1.25)] font-extrabold tracking-tight">BurrowSoft</span>
                   </div>
                   <p className="mb-6 text-xs font-bold tracking-[0.18em] text-indigo-300">
                     {tFooter("tagline")}
                   </p>
-                  <a href={`mailto:${SUPPORT_EMAIL}`} className="text-sm text-slate-300 hover:text-indigo-300 transition-colors">
-                    {SUPPORT_EMAIL}
+                  <a href={`mailto:${SUPPORT_EMAIL}`} className="text-sm text-slate-300 [overflow-wrap:anywhere] hover:text-indigo-300 transition-colors">
+                    <EmailText email={SUPPORT_EMAIL} />
                   </a>
                   <p className="mt-6 text-xs text-slate-400">{tFooter("copyright")}</p>
                 </div>
@@ -182,7 +183,7 @@ export default async function LocaleLayout({
                       <li>
                         <a href={PIGGYBOW_URL} target="_blank" rel="noopener noreferrer" className="group block">
                           <span className="text-sm font-semibold text-white group-hover:text-indigo-300 transition-colors">Piggybow</span>
-                          <span className="ms-2 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#F7C3D3]">
+                          <span className="ms-2 inline-block rounded-full bg-white/10 px-2 py-0.5 text-[0.625rem] leading-[normal] font-semibold uppercase tracking-wide text-[#F7C3D3]">
                             {tHome("systems.comingSoon")}
                           </span>
                           <span className="block text-xs text-slate-400 group-hover:text-slate-300 transition-colors">{tHome("piggybow.tagline")}</span>
