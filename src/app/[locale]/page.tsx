@@ -175,9 +175,9 @@ export default async function HomePage() {
           </>
         )}
 
-        <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-6 pt-14 pb-14 sm:pt-20 lg:grid-cols-[1.3fr_1fr] lg:pb-16">
+        <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-[min(1.5rem,7.6vw)] pt-14 pb-14 sm:pt-20 lg:grid-cols-[1.3fr_1fr] lg:pb-16">
           <div>
-            <h1 className="text-[2.75rem] font-extrabold leading-[1.05] tracking-tight text-slate-900 sm:text-6xl">
+            <h1 className="text-[min(2.75rem,13.9vw)] font-extrabold leading-[1.05] tracking-tight text-slate-900 sm:text-6xl">
               <span className="block">{t("hero.titleLine1")}</span>
               <span className="block text-indigo-600">{t("hero.titleLine2")}</span>
             </h1>
@@ -210,15 +210,15 @@ export default async function HomePage() {
             <div aria-hidden="true" className="pointer-events-none absolute -bottom-10 -start-6 h-40 w-40 rounded-full bg-[#F2A07B]/30 blur-3xl" />
             <div aria-hidden="true" className="pointer-events-none absolute bottom-10 end-10 h-32 w-32 rounded-full bg-[#9B84D6]/25 blur-3xl" />
 
-            <div className="relative rounded-3xl border border-slate-200 bg-white/90 p-5 shadow-xl shadow-slate-900/5 backdrop-blur sm:p-6">
+            <div className="relative rounded-3xl border border-slate-200 bg-white/90 p-[min(1.25rem,6.4vw)] shadow-xl shadow-slate-900/5 backdrop-blur sm:p-6">
               <p className="mb-4 px-1 text-xs font-bold uppercase tracking-widest text-slate-500">{t("hero.panelTitle")}</p>
 
               <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{tNav("systems")}</p>
               <ul className="space-y-2">
                 {/* Each row: the product's name is its link, stretched over the row; the store chips sit above it. */}
                 <li>
-                  <div className="relative flex items-center gap-4 rounded-2xl border border-[#116E99]/15 bg-[#116E99]/[0.04] p-3 transition-colors hover:border-[#116E99]/40 hover:bg-[#116E99]/[0.08]">
-                  <Image src="/brand/solvymed/solvymed-app-icon-blue-192.png" alt="" width={48} height={48} className="h-12 w-12 shrink-0 rounded-xl" />
+                  <div className="relative flex flex-wrap items-center gap-[min(1rem,5.1vw)] rounded-2xl border border-[#116E99]/15 bg-[#116E99]/[0.04] p-[min(0.75rem,3.85vw)] transition-colors hover:border-[#116E99]/40 hover:bg-[#116E99]/[0.08]">
+                  <Image src="/brand/solvymed/solvymed-app-icon-blue-192.png" alt="" width={48} height={48} className="h-[min(3rem,15.2vw)] w-[min(3rem,15.2vw)] shrink-0 rounded-xl" />
                   <div className="min-w-0 flex-1">
                     <p className="font-bold text-slate-900">
                       <a
@@ -235,15 +235,15 @@ export default async function HomePage() {
                       <StoreChip href={SOLVYMED_PLAY_URL} label="SolvyMed: Google Play">Google Play</StoreChip>
                     </div>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                  <span className="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
                     {t("systems.live")}
                   </span>
                   </div>
                 </li>
                 <li>
-                  <div className="relative flex items-center gap-4 rounded-2xl border border-[#E27D9A]/20 bg-[#FBF6F1] p-3 transition-colors hover:border-[#E27D9A]/50 hover:bg-[#F8EEE6]">
-                  <Image src="/brand/moodbow/moodbow-app-icon-light.svg" alt="" width={48} height={48} className="h-12 w-12 shrink-0 rounded-xl ring-1 ring-[#EADFD6]" />
+                  <div className="relative flex flex-wrap items-center gap-[min(1rem,5.1vw)] rounded-2xl border border-[#E27D9A]/20 bg-[#FBF6F1] p-[min(0.75rem,3.85vw)] transition-colors hover:border-[#E27D9A]/50 hover:bg-[#F8EEE6]">
+                  <Image src="/brand/moodbow/moodbow-app-icon-light.svg" alt="" width={48} height={48} className="h-[min(3rem,15.2vw)] w-[min(3rem,15.2vw)] shrink-0 rounded-xl ring-1 ring-[#EADFD6]" />
                   <div className="min-w-0 flex-1">
                     <p className="font-bold text-[#2B2438]">
                       <a
@@ -263,7 +263,7 @@ export default async function HomePage() {
                       <StoreChip href={MOODBOW_PLAY_URL} label="Moodbow: Google Play">Google Play</StoreChip>
                     </div>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                  <span className="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
                     {t("systems.live")}
                   </span>
@@ -271,8 +271,8 @@ export default async function HomePage() {
                 </li>
                 {piggybow && (
                 <li>
-                  <div className="relative flex items-center gap-4 rounded-2xl border border-[#F2A07B]/25 bg-[#FFF6F0] p-3 transition-colors hover:border-[#F2A07B]/50 hover:bg-[#FCEDE3]">
-                  <Image src="/brand/piggybow/piggybow-app-icon.svg" alt="" width={48} height={48} className="h-12 w-12 shrink-0 rounded-xl ring-1 ring-[#F3DDD0]" />
+                  <div className="relative flex flex-wrap items-center gap-[min(1rem,5.1vw)] rounded-2xl border border-[#F2A07B]/25 bg-[#FFF6F0] p-[min(0.75rem,3.85vw)] transition-colors hover:border-[#F2A07B]/50 hover:bg-[#FCEDE3]">
+                  <Image src="/brand/piggybow/piggybow-app-icon.svg" alt="" width={48} height={48} className="h-[min(3rem,15.2vw)] w-[min(3rem,15.2vw)] shrink-0 rounded-xl ring-1 ring-[#F3DDD0]" />
                   <div className="min-w-0 flex-1">
                     <p className="font-bold text-[#2B2438]">
                       <a
@@ -290,7 +290,7 @@ export default async function HomePage() {
                       <StoreChip href={PIGGYBOW_PLAY_URL} label="Piggybow: Google Play">Google Play</StoreChip>
                     </div>
                   </div>
-                  <span className="shrink-0 rounded-full bg-[#A8456A]/10 px-2.5 py-1 text-xs font-semibold text-[#A8456A]">
+                  <span className="max-w-full shrink-0 rounded-full bg-[#A8456A]/10 px-2.5 py-1 text-xs font-semibold text-[#A8456A]">
                     {t("systems.comingSoon")}
                   </span>
                   </div>
@@ -332,7 +332,7 @@ export default async function HomePage() {
 
       {/* ── Systems ──────────────────────────────────────────── */}
       <section id="systems" className="scroll-mt-20 border-t border-slate-100 bg-slate-50/60 pt-14 pb-16 sm:pt-16 sm:pb-20">
-        <div className="mx-auto max-w-6xl px-6">
+        <div className="mx-auto max-w-6xl px-[min(1.5rem,7.6vw)]">
           <div className="mb-10 max-w-2xl">
             <h2 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">{t("systems.title")}</h2>
             <p className="mt-3 text-lg text-slate-600">{t("systems.subtitle")}</p>
@@ -345,7 +345,7 @@ export default async function HomePage() {
           */}
           <div className={`grid grid-cols-1 gap-6 md:grid-cols-2 ${piggybow ? "xl:grid-cols-3" : ""}`}>
             {/* SolvyMed — live */}
-            <article className="relative flex flex-col overflow-hidden rounded-3xl bg-[#0C2230] p-7 text-white shadow-xl shadow-[#0C2230]/20 sm:p-8">
+            <article className="relative flex flex-col overflow-hidden rounded-3xl bg-[#0C2230] p-[min(1.75rem,8.9vw)] [overflow-wrap:anywhere] text-white shadow-xl shadow-[#0C2230]/20 sm:p-8">
               <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -end-40 h-[28rem] w-[28rem] rounded-full bg-[#116E99]/40 blur-3xl" />
               <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -end-24 h-72 w-72 rounded-full border border-white/10" />
               <div aria-hidden="true" className="pointer-events-none absolute -bottom-12 -end-12 h-48 w-48 rounded-full border border-white/10" />
@@ -365,7 +365,7 @@ export default async function HomePage() {
                 </span>
               </div>
 
-              <h3 className="relative mt-6 text-2xl font-bold tracking-tight">{t("solvymed.tagline")}</h3>
+              <h3 className="relative mt-6 text-[min(1.5rem,9vw)]/[calc(2/1.5)] font-bold tracking-tight">{t("solvymed.tagline")}</h3>
               <p className="relative mt-3 leading-relaxed text-white/80">{t("solvymed.description")}</p>
 
               <ul className={`relative mt-7 grid gap-3 ${piggybow ? "lg:grid-cols-2 xl:grid-cols-1" : "lg:grid-cols-2"}`}>
@@ -411,7 +411,7 @@ export default async function HomePage() {
             </article>
 
             {/* Moodbow — live */}
-            <article className="relative flex flex-col overflow-hidden rounded-3xl border border-[#EADFD6] bg-[#FBF6F1] p-7 text-[#2B2438] sm:p-8">
+            <article className="relative flex flex-col overflow-hidden rounded-3xl border border-[#EADFD6] bg-[#FBF6F1] p-[min(1.75rem,8.9vw)] [overflow-wrap:anywhere] text-[#2B2438] sm:p-8">
               <div aria-hidden="true" className="pointer-events-none absolute -top-16 -end-10 h-40 w-40 rounded-full bg-[#F2A07B]/30 blur-2xl" />
               <div aria-hidden="true" className="pointer-events-none absolute -top-6 end-20 h-32 w-32 rounded-full bg-[#9B84D6]/25 blur-2xl" />
               <div aria-hidden="true" className="pointer-events-none absolute top-10 -end-4 h-24 w-24 rounded-full bg-[#E27D9A]/25 blur-2xl" />
@@ -430,7 +430,7 @@ export default async function HomePage() {
                 </span>
               </div>
 
-              <h3 className="relative mt-6 text-2xl font-semibold tracking-tight">{t("moodbow.tagline")}</h3>
+              <h3 className="relative mt-6 text-[min(1.5rem,9vw)]/[calc(2/1.5)] font-semibold tracking-tight">{t("moodbow.tagline")}</h3>
               <p className="relative mt-3 leading-relaxed text-[#4A4257]">{t("moodbow.description")}</p>
 
               <ul className="relative mt-7 flex flex-wrap gap-2">
@@ -484,7 +484,7 @@ export default async function HomePage() {
               ordered last, after the lists.
             */}
             {piggybow && (
-            <article className="relative flex flex-col overflow-hidden rounded-3xl border border-[#F3DDD0] bg-[#FFF6F0] p-7 text-[#2B2438] sm:p-8 md:col-span-2 xl:col-span-1">
+            <article className="relative flex flex-col overflow-hidden rounded-3xl border border-[#F3DDD0] bg-[#FFF6F0] p-[min(1.75rem,8.9vw)] [overflow-wrap:anywhere] text-[#2B2438] sm:p-8 md:col-span-2 xl:col-span-1">
               <div aria-hidden="true" className="pointer-events-none absolute -top-20 -end-16 h-56 w-56 rounded-full bg-[#F2A07B]/25 blur-3xl" />
               <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 end-1/3 h-48 w-48 rounded-full bg-[#F3C24F]/20 blur-3xl" />
               <div aria-hidden="true" className="pointer-events-none absolute -bottom-16 -start-10 h-44 w-44 rounded-full bg-[#E27D9A]/15 blur-3xl" />
@@ -492,7 +492,7 @@ export default async function HomePage() {
               <div className="relative flex flex-1 flex-col md:grid md:grid-cols-2 md:items-center md:gap-x-12 xl:flex xl:items-stretch">
                 <div className="contents md:flex md:flex-col xl:contents">
                   <div className="flex flex-col items-start gap-4">
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                       <Image
                         src="/brand/piggybow/piggybow-app-icon.svg"
                         alt=""
@@ -507,7 +507,7 @@ export default async function HomePage() {
                     </span>
                   </div>
 
-                  <h3 className="mt-6 text-2xl font-semibold tracking-tight">{t("piggybow.tagline")}</h3>
+                  <h3 className="mt-6 text-[min(1.5rem,9vw)]/[calc(2/1.5)] font-semibold tracking-tight">{t("piggybow.tagline")}</h3>
                   <p className="mt-3 leading-relaxed text-[#4A4257]">{t("piggybow.description")}</p>
 
                   <div className="order-last mt-auto flex flex-wrap items-center gap-x-6 gap-y-3 pt-8 md:order-none md:mt-8 md:pt-0 xl:order-last xl:mt-auto xl:pt-8">
@@ -533,7 +533,7 @@ export default async function HomePage() {
                 </div>
 
                 <div className="mt-7 flex items-start gap-6 md:mt-0 xl:mt-7">
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     <ul className="flex flex-wrap gap-2">
                       {PIGGYBOW_FEATURES.map((f) => (
                         <li key={f.key} className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-sm font-medium text-[#2B2438] ring-1 ring-[#F3DDD0]">
@@ -593,8 +593,8 @@ export default async function HomePage() {
 
       {/* ── Websites teaser ─────────────────────────────────── */}
       <section className="py-16 sm:py-20">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="flex flex-col items-start gap-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 lg:flex-row lg:items-center">
+        <div className="mx-auto max-w-6xl px-[min(1.5rem,7.6vw)]">
+          <div className="flex flex-col items-start gap-6 rounded-3xl border border-slate-200 bg-white p-[min(1.5rem,7.6vw)] shadow-sm sm:p-8 lg:flex-row lg:items-center">
             <ul className="flex shrink-0 flex-wrap gap-2">
               {MOLE_SITES.map((s) => (
                 <li key={s.key}>
@@ -613,7 +613,7 @@ export default async function HomePage() {
             <p className="flex-1 text-base leading-relaxed text-slate-700">{t("teaser.text")}</p>
             <Link
               href="/websites"
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:border-indigo-400 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              className="inline-flex max-w-full shrink-0 flex-wrap items-center gap-2 rounded-xl border border-slate-300 px-[min(1.25rem,6.4vw)] py-2.5 text-sm font-semibold text-slate-800 [overflow-wrap:anywhere] transition-colors hover:border-indigo-400 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
               {t("teaser.link")}
               <ArrowIcon />
@@ -624,20 +624,20 @@ export default async function HomePage() {
 
       {/* ── Contact ──────────────────────────────────────────── */}
       <section id="contact" className="scroll-mt-20 pb-20 sm:pb-24">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="relative overflow-hidden rounded-3xl bg-indigo-600 px-6 py-14 text-center text-white sm:px-12 sm:py-16">
+        <div className="mx-auto max-w-6xl px-[min(1.5rem,7.6vw)]">
+          <div className="relative overflow-hidden rounded-3xl bg-indigo-600 px-[min(1.5rem,7.6vw)] py-14 [overflow-wrap:anywhere] text-center text-white sm:px-12 sm:py-16">
             <BurrowSoftIcon aria-hidden="true" className="pointer-events-none absolute -bottom-10 -end-6 h-56 w-56 text-white/10" />
             <p className="relative text-sm font-bold uppercase tracking-widest text-indigo-100">{tNav("contact")}</p>
-            <h2 className="relative mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{t("contact.title")}</h2>
+            <h2 className="relative mt-2 text-[min(1.875rem,11vw)]/[calc(2.25/1.875)] font-bold tracking-tight sm:text-4xl">{t("contact.title")}</h2>
             <p className="relative mx-auto mt-3 max-w-xl text-lg text-indigo-100">{t("contact.text")}</p>
             <a
               href={`mailto:${SUPPORT_EMAIL}`}
-              className="relative mt-8 inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-base font-semibold text-indigo-700 shadow-sm transition-colors hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-600"
+              className="relative mt-8 inline-flex max-w-full items-center gap-2 rounded-xl bg-white px-[min(1.5rem,7.6vw)] py-3 text-base font-semibold text-indigo-700 shadow-sm transition-colors hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-indigo-600"
             >
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+              <svg className="h-[min(1.25rem,6.4vw)] w-[min(1.25rem,6.4vw)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.9 5.3a2 2 0 002.2 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
               </svg>
-              {SUPPORT_EMAIL}
+              <span className="min-w-0 text-[min(1rem,5.6vw)]">{SUPPORT_EMAIL.split("@")[0]}@<wbr />{SUPPORT_EMAIL.split("@")[1]}</span>
             </a>
           </div>
         </div>

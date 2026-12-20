@@ -124,7 +124,7 @@ export default async function LocaleLayout({
           <AppHeader
             logo={
               <Link href="/" className="relative flex items-center">
-                <Image src="/brand/logo-header.png" alt="BurrowSoft" height={36} width={160} className="h-9 w-auto shrink-0" priority />
+                <Image src="/brand/logo-header.png" alt="BurrowSoft" height={36} width={160} className="h-[min(2.25rem,11.4vw)] w-auto shrink-0" priority />
                 {isChristmas() && <MoleHat />}
               </Link>
             }
@@ -147,16 +147,16 @@ export default async function LocaleLayout({
           <footer className="border-t border-slate-800 bg-slate-900 text-white">
             <div className="mx-auto max-w-6xl px-6 py-14">
               <div className="grid gap-12 md:grid-cols-[1.1fr_1fr_1.4fr]">
-                <div>
-                  <div className="mb-4 flex items-center gap-3">
+                <div className="min-w-0">
+                  <div className="mb-4 flex flex-wrap items-center gap-3">
                     <Image src="/brand/logo-no-text-dark.png" alt="" width={40} height={40} className="h-10 w-10 rounded-xl" />
-                    <span className="text-xl font-extrabold tracking-tight">BurrowSoft</span>
+                    <span className="text-[min(1.25rem,7vw)]/[calc(1.75/1.25)] font-extrabold tracking-tight">BurrowSoft</span>
                   </div>
                   <p className="mb-6 text-xs font-bold tracking-[0.18em] text-indigo-300">
                     {tFooter("tagline")}
                   </p>
-                  <a href={`mailto:${SUPPORT_EMAIL}`} className="text-sm text-slate-300 hover:text-indigo-300 transition-colors">
-                    {SUPPORT_EMAIL}
+                  <a href={`mailto:${SUPPORT_EMAIL}`} className="text-sm text-slate-300 [overflow-wrap:anywhere] hover:text-indigo-300 transition-colors">
+                    {SUPPORT_EMAIL.split("@")[0]}@<wbr />{SUPPORT_EMAIL.split("@")[1]}
                   </a>
                   <p className="mt-6 text-xs text-slate-400">{tFooter("copyright")}</p>
                 </div>
