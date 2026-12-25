@@ -7,10 +7,13 @@ export const SUPPORT_EMAIL = "support@burrowsoft.com";
 export const SOLVYMED_URL = "https://www.solvymed.com";
 export const MOODBOW_URL = "https://www.moodbow.com";
 
-/** Store pages. The App Store link names no country, so Apple sends each visitor to their own store. */
+/**
+ * Store pages. An App Store link names no country, so Apple sends each visitor to their own store.
+ * Moodbow isn't offered there (UX, 25 Dec 2026): null, so it has no App Store chip and no badge.
+ */
 export const SOLVYMED_PLAY_URL = "https://play.google.com/store/apps/details?id=com.burrowsoft.solvymed";
 export const MOODBOW_PLAY_URL = "https://play.google.com/store/apps/details?id=com.burrowsoft.moodbow";
-export const MOODBOW_APP_STORE_URL: string | null = "https://apps.apple.com/app/id6824469255";
+export const MOODBOW_APP_STORE_URL: string | null = null;
 
 /** Piggybow's site (a coming-soon page until the apps are out) and its "notify me" email. */
 export const PIGGYBOW_URL = "https://www.piggybow.com";
