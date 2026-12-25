@@ -42,22 +42,23 @@ function AxisY({ x0, x1, y0, y1, max, ticks = 4 }: { x0: number; x1: number; y0:
 
 export type Series = { name: string; color: string; values: number[] };
 
-export function Card(props: { title: string; sub: string; src: ReactNode; legend?: [string, string][];
+// empty: there's nothing to draw, and these words say so in the chart's place.
+export function Card(props: { title: string; sub: string; src: ReactNode; legend?: [string, string][]; empty?: string;
                               table?: { head: string[]; rows: (string | number)[][] }; children: ReactNode }) {
   return (
     <section className={s.card}>
-      <h2>{props.title}</h2>
+      <h3>{props.title}</h3>
       <p className={s.sub}>{props.sub}</p>
-      {props.legend && (
+      {props.legend && !props.empty && (
         <div className={s.legend}>
           {props.legend.map(([n, v]) => (
             <span key={n}><i style={{ background: `var(${v})` }} />{n}</span>
           ))}
         </div>
       )}
-      {props.children}
+      {props.empty ? <p className={s.empty}>{props.empty}</p> : props.children}
       <div className={s.src}>Source: {props.src}</div>
-      {props.table && (
+      {props.table && !props.empty && (
         <details className={s.details}>
           <summary>Table view</summary>
           <table>
