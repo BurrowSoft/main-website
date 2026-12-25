@@ -16,7 +16,7 @@ export function SignInButton({ next = null }: { next?: NextKey | null }) {
         setBusy(true);
         void signIn("github", { callbackUrl: next ? `/admin/continue?next=${next}` : "/admin/continue" });
       }}
-      className="rounded-lg bg-slate-900 px-4 py-2 font-medium text-white disabled:opacity-60"
+      className="rounded-lg bg-(--ink) px-4 py-2 font-medium text-(--surface) disabled:opacity-60"
     >
       Sign in with GitHub
     </button>

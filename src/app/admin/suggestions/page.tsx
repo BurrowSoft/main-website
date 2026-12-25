@@ -52,7 +52,7 @@ export default async function Suggestions({ searchParams }: { searchParams: Prom
         </div>
       </header>
       {done ? (
-        <p role="status" className="rounded-lg bg-slate-100 p-3">
+        <p role="status" className="rounded-lg bg-(--raised) p-3">
           {done}
         </p>
       ) : null}
@@ -62,7 +62,7 @@ export default async function Suggestions({ searchParams }: { searchParams: Prom
             key={a}
             href={href({ app: a, status: status ?? undefined })}
             aria-current={a === app ? "page" : undefined}
-            className={`rounded-full px-3 py-1 text-sm ${a === app ? "bg-slate-900 text-white" : "border border-slate-300"}`}
+            className={`rounded-full px-3 py-1 text-sm ${a === app ? "bg-(--ink) text-(--surface)" : "border border-(--control)"}`}
           >
             {APP_NAMES[a]} {result.ok ? `(${result.value.items.length}${result.value.next ? "+" : ""} unread)` : "(unavailable)"}
           </a>
@@ -79,7 +79,7 @@ export default async function Suggestions({ searchParams }: { searchParams: Prom
         ))}
       </nav>
       {!page.ok ? (
-        <p role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-900">
+        <p role="alert" className="rounded-lg bg-(--warn) p-3 text-(--warn-text)">
           {APP_NAMES[app]} didn&apos;t answer ({page.error}). Please try again later.
         </p>
       ) : page.value.items.length === 0 ? (

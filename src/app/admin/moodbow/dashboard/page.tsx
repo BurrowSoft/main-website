@@ -208,13 +208,13 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
         <Card title="Paws people hold now" sub={`Accounts by their paws balance today, among accounts that ever earned or spent a paw.${ignores}`}
               src={<><code>paws_ledger</code>, summed per account, then counted per band.</>}
               table={{ head: ["Balance", "Accounts"], rows: balances }}>
-          <HBars rows={balances} colors={["--o250", "--o350", "--o450", "--o550"]} />
+          <HBars rows={balances} colors={["--o1", "--o2", "--o3", "--o4"]} />
         </Card>
 
         <Card title={`First-run steps (${words.title})`} sub={`How many new installs reached each step, in the order the first run goes. First check-in counts Save and Skip (${fmt(f.checkin_skip)} skipped). The starter pet pick comes after the account (see Starter pet picks). Installs, not people. ${platformNote}`}
               src={<><code>funnel_daily</code>: <code>first_open</code> → <code>checkin_done</code> (of which <code>checkin_skip</code>) → <code>consent_shown</code> → <code>consent_continue</code> → <code>account_ok</code>.</>}
               table={{ head: ["Step", "Installs"], rows: funnel }}>
-          <HBars rows={funnel} colors={["--o250", "--o350", "--o450", "--o550", "--o550"]} />
+          <HBars rows={funnel} colors={["--o1", "--o2", "--o3", "--o4", "--o4"]} />
         </Card>
 
         <Card title={`App versions in use (${words.title})`} sub={`Share of daily active installs on each version line. Installs, not people. ${platformNote}`}

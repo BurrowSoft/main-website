@@ -23,19 +23,19 @@ export function SuggestionCard({
   sendReply: (form: FormData) => void | Promise<void>;
 }) {
   return (
-    <article id={item.id} data-status={item.status} className={`space-y-3 rounded-xl border bg-white p-4 ${highlight ? "border-slate-900" : "border-slate-200"}`}>
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
-        <span className="font-medium text-slate-900">{APP_NAMES[item.app]}</span>
+    <article id={item.id} data-status={item.status} className={`space-y-3 rounded-xl bg-(--surface) p-4 ${highlight ? "border-2 border-(--accent)" : "border border-(--line)"}`}>
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-(--ink-2)">
+        <span className="font-medium text-(--ink)">{APP_NAMES[item.app]}</span>
         <span>{when(item.created_at)}</span>
         <span className="font-mono">{item.user_short}</span>
         <span>{item.lang}</span>
         <span>{item.status}</span>
-        {item.crisis_flag ? <span className="rounded-full bg-rose-100 px-2 py-0.5 font-medium text-rose-900">Reply with care</span> : null}
+        {item.crisis_flag ? <span className="rounded-full bg-(--care) px-2 py-0.5 font-medium text-(--care-text)">Reply with care</span> : null}
       </header>
       <p className="whitespace-pre-wrap break-words">{item.body}</p>
       {item.status === "replied" && item.reply_body ? (
-        <div className="rounded-lg bg-slate-100 p-3 text-sm">
-          <p className="text-slate-600">Your reply{item.replied_at ? `, ${when(item.replied_at)}` : ""}</p>
+        <div className="rounded-lg bg-(--raised) p-3 text-sm">
+          <p className="text-(--ink-2)">Your reply{item.replied_at ? `, ${when(item.replied_at)}` : ""}</p>
           <p className="whitespace-pre-wrap break-words">{item.reply_body}</p>
         </div>
       ) : null}
@@ -45,7 +45,7 @@ export function SuggestionCard({
             <input type="hidden" name="app" value={item.app} />
             <input type="hidden" name="id" value={item.id} />
             {status ? <input type="hidden" name="status" value={status} /> : null}
-            <button type="submit" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+            <button type="submit" className="rounded-lg border border-(--control) px-3 py-1.5 text-sm">
               Mark read
             </button>
           </form>
@@ -55,11 +55,11 @@ export function SuggestionCard({
         <input type="hidden" name="app" value={item.app} />
         <input type="hidden" name="id" value={item.id} />
         {status ? <input type="hidden" name="status" value={status} /> : null}
-        <label className="block text-sm text-slate-600" htmlFor={`reply-${item.id}`}>
+        <label className="block text-sm text-(--ink-2)" htmlFor={`reply-${item.id}`}>
           {item.status === "replied" ? "Replace your reply" : "Reply"}
         </label>
-        <textarea id={`reply-${item.id}`} name="body" required maxLength={REPLY_MAX} rows={3} className="w-full rounded-lg border border-slate-300 p-2" />
-        <button type="submit" className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">
+        <textarea id={`reply-${item.id}`} name="body" required maxLength={REPLY_MAX} rows={3} className="w-full rounded-lg border border-(--control) bg-(--page) p-2" />
+        <button type="submit" className="rounded-lg bg-(--ink) px-3 py-1.5 text-sm font-medium text-(--surface)">
           Send reply
         </button>
       </form>

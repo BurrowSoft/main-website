@@ -13,7 +13,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
     <section className="space-y-4">
       <h1 className="text-2xl font-semibold">{key === "dashboard" ? "Moodbow dashboard" : "Suggestions inbox"}</h1>
       {error ? (
-        <p role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-900">
+        <p role="alert" className="rounded-lg bg-(--warn) p-3 text-(--warn-text)">
           {error === "AccessDenied" ? (key === "dashboard" ? "This account can't open the dashboard." : "This account can't open the inbox.") : "Sign-in didn't work. Please try again."}
         </p>
       ) : null}

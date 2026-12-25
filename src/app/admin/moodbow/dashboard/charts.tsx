@@ -1,6 +1,6 @@
 // Server-rendered SVG charts, ported from plans/evidence/dashboard/sketch.html (the dataviz skill's marks: thin
 // bars with a 4 px rounded data end, 2 px lines, a 2 px gap between stacked fills, recessive grid). Colours are CSS
-// variables (--s1..--s4 categorical in the validated order, --o250..--o550 the ordinal ramp) in dashboard.module.css.
+// variables (--s1..--s4 categorical in the validated order, --o1..--o4 the ordinal ramp) in dashboard.module.css.
 // Hover text is a data-tip attribute; tip.tsx shows it. CSP: the admin middleware's style-src has 'unsafe-inline',
 // so the few style={} attributes here are allowed; no script is inline.
 import type { ReactNode } from "react";
@@ -124,7 +124,7 @@ export function Lines({ cats, series, every = 5, labelEnds = true }: { cats: str
       {series.map((x) => (
         <g key={x.name}>
           <path d={x.values.map((v, i) => `${i ? "L" : "M"}${X(i)},${Y(v)}`).join("")} fill="none" stroke={`var(${x.color})`} strokeWidth={2} strokeLinejoin="round" />
-          {dots && x.values.map((v, i) => <circle key={i} cx={X(i)} cy={Y(v)} r={5} fill={`var(${x.color})`} stroke="var(--surface-1)" strokeWidth={2} />)}
+          {dots && x.values.map((v, i) => <circle key={i} cx={X(i)} cy={Y(v)} r={5} fill={`var(${x.color})`} stroke="var(--surface)" strokeWidth={2} />)}
           {labelEnds && x.values.length > 0 && <text x={X(cats.length - 1) + (dots ? 10 : 8)} y={Y(at(x.values, x.values.length - 1)) + 4} className={s.val}>{x.name}</text>}
         </g>
       ))}
@@ -182,11 +182,10 @@ export function HStack({ rows, series }: { rows: [string, number[]][]; series: [
               const x0 = x;
               x += w;
               const pct = Math.round((100 * v) / tot);
-              const ink = segColor === "--s4" ? "#0b0b0b" : "#ffffff";
               return (
                 <g key={si}>
                   <path d={last ? barPath(x0, y + 6, gw, rowH - 12, 4, "right") : `M${x0},${y + 6}h${gw}v${rowH - 12}h${-gw}Z`} fill={`var(${segColor})`} />
-                  {w > 44 && <text x={x0 + 6} y={y + 21} style={{ fill: ink }}>{pct}%</text>}
+                  {w > 44 && <text x={x0 + 6} y={y + 21} style={{ fill: "var(--on-bar)" }}>{pct}%</text>}
                   <rect x={x0} y={y} width={w} height={rowH} className={s.hit} data-tip={`${name}, ${segName}: ${fmt(v)} installs (${pct}%)`} />
                 </g>
               );
