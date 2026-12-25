@@ -7,7 +7,7 @@ import { isAdmin } from "@/lib/admin/auth";
 import { loadDashboard } from "@/lib/admin/dashboard/client";
 import { type Dashboard, type PerPetKey, type Platform, type Range, RANGES, dashRequest, platformOf, rangeOf } from "@/lib/admin/dashboard/contract";
 import { petName } from "@/lib/admin/dashboard/pets";
-import { rangeWords } from "@/lib/admin/dashboard/words";
+import { balanceRows, rangeWords } from "@/lib/admin/dashboard/words";
 import { SignOutButton } from "../../suggestions/SignOutButton";
 import { Card, fmt, HBars, HStack, Lines, VStack } from "./charts";
 import { Since } from "./since";
@@ -45,7 +45,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
 }
 
 function Header({ range, platform, fixtures }: { range: Range; platform: Platform | null; fixtures: boolean }) {
-  const link = (days: number, p: Platform | null) => `/admin/moodbow/dashboard?days=${days}${p ? `&platform=${p}` : ""}`;
+  const link = (days: Range["days"], p: Platform | null) => `/admin/moodbow/dashboard?days=${days}${p ? `&platform=${p}` : ""}`;
   return (
     <header className={s.header}>
       <h1>Moodbow <span>dashboard</span></h1>
@@ -57,7 +57,7 @@ function Header({ range, platform, fixtures }: { range: Range; platform: Platfor
         <a href="/admin/suggestions">Suggestions</a>
         <SignOutButton />
       </nav>
-      {range.days === 1 ? <Since day={range.from} /> : null}
+      {range.from === range.to ? <Since day={range.from} yesterday={range.days === "yesterday"} /> : null}
       {fixtures ? <p role="status" className={s.fixtures}>Made-up numbers (fixtures). This is not real data.</p> : null}
     </header>
   );
@@ -90,8 +90,11 @@ function perPet(d: Dashboard, key: PerPetKey): [string, number][] {
 function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Platform | null }) {
   const words = rangeWords(range.days);
   // One day (or one week) is one number for each colour, and a line or a column of it says nothing: bars with the number.
-  const today = range.days === 1;
-  const every = range.days > 30 ? 15 : range.days > 7 ? 5 : 1;
+  const oneDay = range.from === range.to;
+  const every = range.days === "yesterday" ? 1 : range.days > 30 ? 15 : range.days > 7 ? 5 : 1;
+  // What the "today" tiles count: the range's last day.
+  const yesterday = range.days === "yesterday";
+  const lastDay = yesterday ? "yesterday" : "today";
   const days = d.people.new_per_day.map((x) => md(x.day));
   const guests = d.people.new_per_day.map((x) => x.guest);
   const emails = d.people.new_per_day.map((x) => x.email);
@@ -122,7 +125,7 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
       sum(d.installs.versions.filter((v) => v.platform === p && (g === "Older" ? !top.includes(line(v.version)) : line(v.version) === g)).map((v) => v.n)))]);
   const verColors = ["--s1", "--s2", "--s3", "--s4"];
   const countries: [string, number][] = d.countries.countries.map((c) => [countryName(c.country), c.n]);
-  const balances: [string, number][] = [["0 paws", d.paws.balances["0"]], ["1–9", d.paws.balances["1-9"]], ["10–49", d.paws.balances["10-49"]], ["50 or more", d.paws.balances["50+"]]];
+  const balances = balanceRows(d.paws.balances);
   const platformNote = platform ? `${platform === "android" ? "Android" : "iPhone"} only.` : "All platforms.";
   // Cards fed by accounts or pet counters ignore the platform filter; say so plainly when one is set.
   const ignores = platform ? " Shows all platforms: this card ignores the platform filter." : "";
@@ -131,25 +134,25 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
     <>
       <section className={s.tiles}>
         <Tile k="People with an account" v={fmt(d.people.accounts.guest + d.people.accounts.email)} dd={`+${fmt(sum(guests) + sum(emails))} ${words.added}`} />
-        <Tile k="Active today" v={fmt(active[active.length - 1]?.n ?? 0)} dd="checked in today" />
-        <Tile k="Active this week" v={fmt(lastWeek?.active ?? 0)} dd={`${fmt(lastWeek?.returning ?? 0)} came back on 2+ days`} />
+        <Tile k={`Active ${lastDay}`} v={fmt(active[active.length - 1]?.n ?? 0)} dd={`checked in ${lastDay}`} />
+        <Tile k={yesterday ? "Active that week" : "Active this week"} v={fmt(lastWeek?.active ?? 0)} dd={`${fmt(lastWeek?.returning ?? 0)} came back on 2+ days`} />
         <Tile k="Plus now" v={fmt(d.plus.plus_now)} dd={`incl. ${fmt(d.plus.trialing)} on a free trial`} />
         <Tile k={words.earned} v={fmt(sum(earned))} dd={`${fmt(sum(spent))} spent on pets`} />
       </section>
 
       <div className={s.grid}>
-        <Card title={today ? "New people today" : "New people per day"} sub={`People who still have an account, by the day they joined (UTC).${ignores}`}
+        <Card title={oneDay ? `New people ${words.title}` : "New people per day"} sub={`People who still have an account, by the day they joined (UTC).${ignores}`}
               src={<><code>auth.users.created_at</code>, split by <code>is_anonymous</code>.</>}
-              legend={today ? undefined : [["Guest (no email)", "--s1"], ["With email", "--s2"]]}
+              legend={oneDay ? undefined : [["Guest (no email)", "--s1"], ["With email", "--s2"]]}
               table={{ head: ["Day", "Guest", "Email"], rows: d.people.new_per_day.map((x) => [x.day, x.guest, x.email]) }}>
-          {today ? <HBars rows={[["Guest", sum(guests)], ["With email", sum(emails)]]} colors={["--s1", "--s2"]} />
+          {oneDay ? <HBars rows={[["Guest", sum(guests)], ["With email", sum(emails)]]} colors={["--s1", "--s2"]} />
             : <VStack cats={days} series={[{ name: "Guest", color: "--s1", values: guests }, { name: "Email", color: "--s2", values: emails }]} every={every} />}
         </Card>
 
-        <Card title={today ? "Active people today" : "Active people per day"} sub={`People with a check-in on that day (their own calendar day). People who asked to be left out of come-back totals are not counted.${ignores}`}
+        <Card title={oneDay ? `Active people ${words.title}` : "Active people per day"} sub={`People with a check-in on that day (their own calendar day). People who asked to be left out of come-back totals are not counted.${ignores}`}
               src={<><code>check_ins.local_date</code>, distinct people per day; <code>comeback_left_out</code> excluded.</>}
               table={{ head: ["Day", "Active"], rows: active.map((x) => [x.day, x.n]) }}>
-          {today ? <HBars rows={[["Checked in", sum(active.map((x) => x.n))]]} />
+          {oneDay ? <HBars rows={[["Checked in", sum(active.map((x) => x.n))]]} />
             : <Lines cats={active.map((x) => md(x.day))} series={[{ name: "Active", color: "--s1", values: active.map((x) => x.n) }]} labelEnds={false} every={every} />}
         </Card>
 
@@ -197,18 +200,18 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
           <HBars rows={starter} color="--s3" />
         </Card>
 
-        <Card title={today ? "Paws earned and spent today" : "Paws earned and spent per day"} sub={`Paws started on 23 Dec 2026. Days are UTC.${ignores}`}
+        <Card title={oneDay ? `Paws earned and spent ${words.title}` : "Paws earned and spent per day"} sub={`Paws started on 23 Dec 2026. Days are UTC.${ignores}`}
               src={<><code>paws_ledger.kind</code> (earn / spend), <code>amount</code>.</>}
-              legend={today ? undefined : [["Earned", "--s1"], ["Spent", "--s2"]]}
+              legend={oneDay ? undefined : [["Earned", "--s1"], ["Spent", "--s2"]]}
               table={{ head: ["Day", "Earned", "Spent", "Gifted"], rows: d.paws.per_day.map((x) => [x.day, x.earned, x.spent, x.gifted]) }}>
-          {today ? <HBars rows={[["Earned", sum(earned)], ["Spent", sum(spent)]]} colors={["--s1", "--s2"]} />
+          {oneDay ? <HBars rows={[["Earned", sum(earned)], ["Spent", sum(spent)]]} colors={["--s1", "--s2"]} />
             : <Lines cats={d.paws.per_day.map((x) => md(x.day))} series={[{ name: "Earned", color: "--s1", values: earned }, { name: "Spent", color: "--s2", values: spent }]} every={every} />}
         </Card>
 
         <Card title="Paws people hold now" sub={`Accounts by their paws balance today, among accounts that ever earned or spent a paw.${ignores}`}
               src={<><code>paws_ledger</code>, summed per account, then counted per band.</>}
               table={{ head: ["Balance", "Accounts"], rows: balances }}>
-          <HBars rows={balances} colors={["--o1", "--o2", "--o3", "--o4"]} />
+          <HBars rows={balances} color="--s1" />
         </Card>
 
         <Card title={`First-run steps (${words.title})`} sub={`How many new installs reached each step, in the order the first run goes. First check-in counts Save and Skip (${fmt(f.checkin_skip)} skipped). The starter pet pick comes after the account (see Starter pet picks). Installs, not people. ${platformNote}`}

@@ -80,21 +80,38 @@ describe("the dashboard client", () => {
 
 describe("the contract helpers", () => {
   it("every fixture passes the answer check, for each platform and range", () => {
-    for (const days of ["1", "3", "7", "30", "90"]) {
+    for (const days of ["1", "yesterday", "3", "7", "30", "90"]) {
       for (const p of [null, "android", "ios"] as const) {
         expect(isDashboard(dashboardFixture(dashRequest(rangeOf(days, new Date("2026-12-25T00:00:00Z")), p))), `${days} ${p}`).toBe(true);
       }
     }
   });
 
-  it("ranges are 1 (today) / 3 / 7 / 30 / 90 days counting both ends, anything else 30, and well inside the function's 120", () => {
+  it("the paws groups are all six or all four, never a mix or a part of either", () => {
+    const f = dashboardFixture(REQ);
+    const six = { "0": 1, "1-3": 2, "4-6": 3, "7-10": 4, "11-13": 5, "14+": 6 }, four = { "0": 1, "1-9": 2, "10-49": 3, "50+": 4 };
+    const ok = (balances: object) => isDashboard({ ...f, paws: { ...f.paws, balances } });
+    expect(ok(six)).toBe(true);
+    expect(ok(four)).toBe(true);
+    for (const bad of [{ ...six, ...four }, { ...six, "50+": 1 }, { ...four, "14+": 1 }, { "0": 1, "1-3": 2, "10-49": 3, "50+": 4 }, { "0": 1, "1-3": 2 }, {}]) expect(ok(bad), Object.keys(bad).join(" ")).toBe(false);
+  });
+
+  it("ranges are 1 (today) / 3 / 7 / 30 / 90 days counting both ends, anything unknown 30, and well inside the function's 120", () => {
     const now = new Date("2026-12-25T23:59:00Z");
     expect(rangeOf("1", now)).toEqual({ from: "2026-12-25", to: "2026-12-25", days: 1 });
     expect(rangeOf("3", now)).toEqual({ from: "2026-12-23", to: "2026-12-25", days: 3 });
     expect(rangeOf("7", now)).toEqual({ from: "2026-12-19", to: "2026-12-25", days: 7 });
     expect(rangeOf("90", now)).toEqual({ from: "2026-09-27", to: "2026-12-25", days: 90 });
-    for (const other of ["365", "2", "01", "1.0", ""]) expect(rangeOf(other, now).days, other).toBe(30);
+    for (const other of ["365", "2", "01", "1.0", "", "Yesterday"]) expect(rangeOf(other, now).days, other).toBe(30);
     expect(rangeOf(undefined, now).days).toBe(30);
+  });
+
+  it("yesterday is the whole UTC day before today, at both ends of the day and over a new month and year", () => {
+    const days = (now: string) => rangeOf("yesterday", new Date(now));
+    for (const now of ["2026-12-25T00:00:00Z", "2026-12-25T23:59:59Z"]) expect(days(now), now).toEqual({ from: "2026-12-24", to: "2026-12-24", days: "yesterday" });
+    expect(days("2027-01-01T00:00:01Z")).toEqual({ from: "2026-12-31", to: "2026-12-31", days: "yesterday" });
+    expect(days("2028-03-01T00:00:01Z")).toEqual({ from: "2028-02-29", to: "2028-02-29", days: "yesterday" });
+    expect(dashRequest(days("2026-12-25T09:00:00Z"), "ios")).toEqual({ from: "2026-12-24", to: "2026-12-24", platform: "ios" });
   });
 
   it("platform is android, ios or nothing", () => {

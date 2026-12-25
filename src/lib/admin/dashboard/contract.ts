@@ -42,11 +42,14 @@ export type Pets = {
   per_pet: PerPet[];
 };
 
-export const BALANCE_BANDS = ["0", "1-9", "10-49", "50+"] as const;
+// Accounts by how many paws they hold: six groups, or the four of migration 075 until the function sends the six. The
+// page draws the ones it gets.
+export const BALANCE_BANDS = ["0", "1-3", "4-6", "7-10", "11-13", "14+"] as const;
+export const OLD_BALANCE_BANDS = ["0", "1-9", "10-49", "50+"] as const;
 export type Paws = {
   per_day: { day: string; earned: number; spent: number; gifted: number }[];
   // Only accounts with any ledger row.
-  balances: Record<(typeof BALANCE_BANDS)[number], number>;
+  balances: Record<(typeof BALANCE_BANDS)[number], number> | Record<(typeof OLD_BALANCE_BANDS)[number], number>;
 };
 
 export const FUNNEL_STEPS = ["first_open", "checkin_done", "checkin_skip", "consent_shown", "consent_continue", "account_ok"] as const;
@@ -85,6 +88,8 @@ const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFin
 const isStr = (v: unknown): v is string => typeof v === "string";
 const isDay = (v: unknown): v is string => isStr(v) && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v);
 const nums = (o: unknown, keys: readonly string[]) => isObj(o) && keys.every((k) => isNum(o[k]));
+// These keys and no other, so two sets of groups can't be mixed.
+const onlyNums = (o: unknown, keys: readonly string[]) => nums(o, keys) && Object.keys(o as object).length === keys.length;
 const rows = (a: unknown, check: (r: Record<string, unknown>) => boolean) => Array.isArray(a) && a.every((r) => isObj(r) && check(r));
 
 export function isDashboard(v: unknown): v is Dashboard {
@@ -107,7 +112,7 @@ export function isDashboard(v: unknown): v is Dashboard {
     rows(pets.per_pet, (r) => isStr(r.pet) && PER_PET_KEYS.every((k) => isNum(r[k]))) &&
     isObj(paws) &&
     rows(paws.per_day, (r) => isDay(r.day) && isNum(r.earned) && isNum(r.spent) && isNum(r.gifted)) &&
-    nums(paws.balances, BALANCE_BANDS) &&
+    (onlyNums(paws.balances, BALANCE_BANDS) || onlyNums(paws.balances, OLD_BALANCE_BANDS)) &&
     isObj(installs) &&
     nums(installs.funnel, FUNNEL_STEPS) &&
     rows(installs.versions, (r) => (PLATFORMS as readonly unknown[]).includes(r.platform) && isStr(r.version) && isNum(r.n)) &&
@@ -119,14 +124,15 @@ export function isDashboard(v: unknown): v is Dashboard {
 
 // --- The page's filters -> a request. ---
 
-export const RANGES = [1, 3, 7, 30, 90] as const;
+export const RANGES = [1, "yesterday", 3, 7, 30, 90] as const;
 export type Range = { from: string; to: string; days: (typeof RANGES)[number] };
 
-// N days ending today (UTC), counting both ends, N in RANGES (1 = today alone); anything else is 30.
+// In RANGES: N days ending today (UTC), counting both ends (1 = today alone), or yesterday, the whole UTC day before
+// today; anything else is 30.
 export function rangeOf(days: string | undefined, now: Date = new Date()): Range {
   const n = RANGES.find((r) => String(r) === days) ?? 30;
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  return { from: iso(new Date(now.getTime() - (n - 1) * 86_400_000)), to: iso(now), days: n };
+  const iso = (ago: number) => new Date(now.getTime() - ago * 86_400_000).toISOString().slice(0, 10);
+  return n === "yesterday" ? { from: iso(1), to: iso(1), days: n } : { from: iso(n - 1), to: iso(0), days: n };
 }
 
 export function platformOf(p: string | undefined): Platform | null {

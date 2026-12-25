@@ -80,7 +80,7 @@ export function dashboardFixture(req: DashRequest): Dashboard {
     },
     paws: {
       per_day: ds.map((day) => ({ day, earned: int(600, 1400), spent: int(200, 900), gifted: int(0, 40) })),
-      balances: { "0": 310, "1-9": 820, "10-49": 540, "50+": 96 },
+      balances: { "0": 310, "1-3": 410, "4-6": 290, "7-10": 380, "11-13": 140, "14+": 236 },
     },
     installs: {
       funnel: {
