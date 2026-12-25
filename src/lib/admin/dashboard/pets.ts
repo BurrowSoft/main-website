@@ -1,0 +1,33 @@
+// Pet id → the app's English display name (moodbow-app origin/master, lib/features/bo/mascot/pets/*_mascot.dart,
+// `String get id` / `String get name`; Bo has no mascot file there and is "Bo"). An id not listed shows as itself.
+export const PET_NAMES: Record<string, string> = {
+  arco: "Arco",
+  biscuit: "Biscuit",
+  bo: "Bo",
+  capybara: "Yuzu",
+  chick: "Kiki",
+  fen: "Fen",
+  ghost: "Wisp",
+  hamster: "Hazel",
+  hen: "Rosie",
+  kuma: "Kuma",
+  lumi: "Lumi",
+  mangotree: "Juni",
+  miso: "Miso",
+  mochi: "Mochi",
+  momo: "Momo",
+  monkey: "Mango",
+  moon: "Tsuki",
+  penguin: "Otto",
+  pico: "Pico",
+  pip: "Pip",
+  sage: "Sage",
+  shiba: "Hachi",
+  siamese: "Suki",
+  sprout: "Sprout",
+  sunface: "Sunny",
+  tama: "Tama",
+  truffle: "Truffle",
+};
+
+export const petName = (id: string): string => PET_NAMES[id] ?? id;
