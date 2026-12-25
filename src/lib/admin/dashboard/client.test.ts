@@ -80,18 +80,20 @@ describe("the dashboard client", () => {
 
 describe("the contract helpers", () => {
   it("every fixture passes the answer check, for each platform and range", () => {
-    for (const days of ["7", "30", "90"]) {
+    for (const days of ["1", "3", "7", "30", "90"]) {
       for (const p of [null, "android", "ios"] as const) {
         expect(isDashboard(dashboardFixture(dashRequest(rangeOf(days, new Date("2026-12-25T00:00:00Z")), p))), `${days} ${p}`).toBe(true);
       }
     }
   });
 
-  it("ranges are 7 / 30 / 90 days counting both ends, anything else 30, and well inside the function's 120", () => {
+  it("ranges are 1 (today) / 3 / 7 / 30 / 90 days counting both ends, anything else 30, and well inside the function's 120", () => {
     const now = new Date("2026-12-25T23:59:00Z");
+    expect(rangeOf("1", now)).toEqual({ from: "2026-12-25", to: "2026-12-25", days: 1 });
+    expect(rangeOf("3", now)).toEqual({ from: "2026-12-23", to: "2026-12-25", days: 3 });
     expect(rangeOf("7", now)).toEqual({ from: "2026-12-19", to: "2026-12-25", days: 7 });
     expect(rangeOf("90", now)).toEqual({ from: "2026-09-27", to: "2026-12-25", days: 90 });
-    expect(rangeOf("365", now).days).toBe(30);
+    for (const other of ["365", "2", "01", "1.0", ""]) expect(rangeOf(other, now).days, other).toBe(30);
     expect(rangeOf(undefined, now).days).toBe(30);
   });
 

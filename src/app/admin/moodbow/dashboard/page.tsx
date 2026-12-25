@@ -7,8 +7,10 @@ import { isAdmin } from "@/lib/admin/auth";
 import { loadDashboard } from "@/lib/admin/dashboard/client";
 import { type Dashboard, type PerPetKey, type Platform, type Range, RANGES, dashRequest, platformOf, rangeOf } from "@/lib/admin/dashboard/contract";
 import { petName } from "@/lib/admin/dashboard/pets";
+import { rangeWords } from "@/lib/admin/dashboard/words";
 import { SignOutButton } from "../../suggestions/SignOutButton";
 import { Card, fmt, HBars, HStack, Lines, VStack } from "./charts";
+import { Since } from "./since";
 import { Tip } from "./tip";
 import s from "./dashboard.module.css";
 
@@ -48,13 +50,14 @@ function Header({ range, platform, fixtures }: { range: Range; platform: Platfor
     <header className={s.header}>
       <h1>Moodbow <span>dashboard</span></h1>
       <nav className={s.filters} aria-label="Filters">
-        {RANGES.map((n) => <a key={n} href={link(n, platform)} aria-current={range.days === n}>Last {n} days</a>)}
+        {RANGES.map((n) => <a key={n} href={link(n, platform)} aria-current={range.days === n}>{rangeWords(n).filter}</a>)}
         {([null, "android", "ios"] as const).map((p) => (
           <a key={p ?? "all"} href={link(range.days, p)} aria-current={platform === p}>{p === "android" ? "Android" : p === "ios" ? "iPhone" : "All platforms"}</a>
         ))}
         <a href="/admin/suggestions">Suggestions</a>
         <SignOutButton />
       </nav>
+      {range.days === 1 ? <Since day={range.from} /> : null}
       {fixtures ? <p role="status" className={s.fixtures}>Made-up numbers (fixtures). This is not real data.</p> : null}
     </header>
   );
@@ -85,6 +88,9 @@ function perPet(d: Dashboard, key: PerPetKey): [string, number][] {
 }
 
 function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Platform | null }) {
+  const words = rangeWords(range.days);
+  // One day (or one week) is one number for each colour, and a line or a column of it says nothing: bars with the number.
+  const today = range.days === 1;
   const every = range.days > 30 ? 15 : range.days > 7 ? 5 : 1;
   const days = d.people.new_per_day.map((x) => md(x.day));
   const guests = d.people.new_per_day.map((x) => x.guest);
@@ -92,6 +98,7 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
   const active = d.activity.active_per_day;
   const weeks = d.activity.per_week;
   const lastWeek = weeks[weeks.length - 1];
+  const oneWeek = weeks.length === 1 ? weeks[0] : undefined;
   const earned = d.paws.per_day.map((x) => x.earned);
   const spent = d.paws.per_day.map((x) => x.spent);
   const owned = topN(byPet(d.pets.owned), 7, (k) => `Other ${k} pets`);
@@ -123,32 +130,35 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
   return (
     <>
       <section className={s.tiles}>
-        <Tile k="People with an account" v={fmt(d.people.accounts.guest + d.people.accounts.email)} dd={`+${fmt(sum(guests) + sum(emails))} in the last ${range.days} days`} />
+        <Tile k="People with an account" v={fmt(d.people.accounts.guest + d.people.accounts.email)} dd={`+${fmt(sum(guests) + sum(emails))} ${words.added}`} />
         <Tile k="Active today" v={fmt(active[active.length - 1]?.n ?? 0)} dd="checked in today" />
         <Tile k="Active this week" v={fmt(lastWeek?.active ?? 0)} dd={`${fmt(lastWeek?.returning ?? 0)} came back on 2+ days`} />
         <Tile k="Plus now" v={fmt(d.plus.plus_now)} dd={`incl. ${fmt(d.plus.trialing)} on a free trial`} />
-        <Tile k={`Paws earned, ${range.days} days`} v={fmt(sum(earned))} dd={`${fmt(sum(spent))} spent on pets`} />
+        <Tile k={words.earned} v={fmt(sum(earned))} dd={`${fmt(sum(spent))} spent on pets`} />
       </section>
 
       <div className={s.grid}>
-        <Card title="New people per day" sub={`People who still have an account, by the day they joined (UTC).${ignores}`}
+        <Card title={today ? "New people today" : "New people per day"} sub={`People who still have an account, by the day they joined (UTC).${ignores}`}
               src={<><code>auth.users.created_at</code>, split by <code>is_anonymous</code>.</>}
-              legend={[["Guest (no email)", "--s1"], ["With email", "--s2"]]}
+              legend={today ? undefined : [["Guest (no email)", "--s1"], ["With email", "--s2"]]}
               table={{ head: ["Day", "Guest", "Email"], rows: d.people.new_per_day.map((x) => [x.day, x.guest, x.email]) }}>
-          <VStack cats={days} series={[{ name: "Guest", color: "--s1", values: guests }, { name: "Email", color: "--s2", values: emails }]} every={every} />
+          {today ? <HBars rows={[["Guest", sum(guests)], ["With email", sum(emails)]]} colors={["--s1", "--s2"]} />
+            : <VStack cats={days} series={[{ name: "Guest", color: "--s1", values: guests }, { name: "Email", color: "--s2", values: emails }]} every={every} />}
         </Card>
 
-        <Card title="Active people per day" sub={`People with a check-in on that day (their own calendar day). People who asked to be left out of come-back totals are not counted.${ignores}`}
+        <Card title={today ? "Active people today" : "Active people per day"} sub={`People with a check-in on that day (their own calendar day). People who asked to be left out of come-back totals are not counted.${ignores}`}
               src={<><code>check_ins.local_date</code>, distinct people per day; <code>comeback_left_out</code> excluded.</>}
               table={{ head: ["Day", "Active"], rows: active.map((x) => [x.day, x.n]) }}>
-          <Lines cats={active.map((x) => md(x.day))} series={[{ name: "Active", color: "--s1", values: active.map((x) => x.n) }]} labelEnds={false} every={every} />
+          {today ? <HBars rows={[["Checked in", sum(active.map((x) => x.n))]]} />
+            : <Lines cats={active.map((x) => md(x.day))} series={[{ name: "Active", color: "--s1", values: active.map((x) => x.n) }]} labelEnds={false} every={every} />}
         </Card>
 
         <Card title="Weekly active and returning" sub={`Weeks start on Monday. Active = a check-in that week. Returning = check-ins on 2 or more days that week. Left-out accounts not counted. The first week is counted whole; the last can be partial.${ignores}`}
               src={<><code>check_ins.local_date</code> by week; <code>comeback_left_out</code> excluded.</>}
-              legend={[["Active that week", "--s1"], ["Returning (2+ days)", "--s2"]]}
+              legend={oneWeek ? undefined : [["Active that week", "--s1"], ["Returning (2+ days)", "--s2"]]}
               table={{ head: ["Week of", "Active", "Returning"], rows: weeks.map((w) => [w.week, w.active, w.returning]) }}>
-          <Lines cats={weeks.map((w) => md(w.week))} series={[{ name: "Active", color: "--s1", values: weeks.map((w) => w.active) }, { name: "Returning", color: "--s2", values: weeks.map((w) => w.returning) }]} every={weeks.length > 8 ? 2 : 1} />
+          {oneWeek ? <HBars rows={[["Active that week", oneWeek.active], ["Returning (2+ days)", oneWeek.returning]]} colors={["--s1", "--s2"]} />
+            : <Lines cats={weeks.map((w) => md(w.week))} series={[{ name: "Active", color: "--s1", values: weeks.map((w) => w.active) }, { name: "Returning", color: "--s2", values: weeks.map((w) => w.returning) }]} every={weeks.length > 8 ? 2 : 1} />}
         </Card>
 
         <Card title="Plus right now, by plan" sub={`A snapshot of today. We keep one row per person, so there is no history of past subscriptions. ${fmt(d.plus.pending_cancel)} renewals are due to stop.${ignores}`}
@@ -169,13 +179,13 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
           <HBars rows={owned} color="--s1" />
         </Card>
 
-        <Card title={`Pets people want (last ${range.days} days)`} sub={`Taps on a pet they couldn't afford yet (the "Not enough paws" pop-up). Counted from app 2.2.4 on. Installs, not people.${ignores}`}
+        <Card title={`Pets people want (${words.title})`} sub={`Taps on a pet they couldn't afford yet (the "Not enough paws" pop-up). Counted from app 2.2.4 on. Installs, not people.${ignores}`}
               src={<><code>pet_daily</code> event <code>locked</code>, per pet.</>}
               table={{ head: ["Pet", "Taps"], rows: wanted }}>
           <HBars rows={wanted} color="--s2" />
         </Card>
 
-        <Card title={`Plus started from a pet (last ${range.days} days)`} sub={`Plus purchases started from the pet picker, by the pet on screen. Installs, not people.${ignores}`}
+        <Card title={`Plus started from a pet (${words.title})`} sub={`Plus purchases started from the pet picker, by the pet on screen. Installs, not people.${ignores}`}
               src={<><code>pet_daily</code> event <code>bought</code>, per pet.</>}
               table={{ head: ["Pet", "Purchases started"], rows: plusFromPet }}>
           <HBars rows={plusFromPet} color="--s4" />
@@ -187,11 +197,12 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
           <HBars rows={starter} color="--s3" />
         </Card>
 
-        <Card title="Paws earned and spent per day" sub={`Paws started on 23 Dec 2026. Days are UTC.${ignores}`}
+        <Card title={today ? "Paws earned and spent today" : "Paws earned and spent per day"} sub={`Paws started on 23 Dec 2026. Days are UTC.${ignores}`}
               src={<><code>paws_ledger.kind</code> (earn / spend), <code>amount</code>.</>}
-              legend={[["Earned", "--s1"], ["Spent", "--s2"]]}
+              legend={today ? undefined : [["Earned", "--s1"], ["Spent", "--s2"]]}
               table={{ head: ["Day", "Earned", "Spent", "Gifted"], rows: d.paws.per_day.map((x) => [x.day, x.earned, x.spent, x.gifted]) }}>
-          <Lines cats={d.paws.per_day.map((x) => md(x.day))} series={[{ name: "Earned", color: "--s1", values: earned }, { name: "Spent", color: "--s2", values: spent }]} every={every} />
+          {today ? <HBars rows={[["Earned", sum(earned)], ["Spent", sum(spent)]]} colors={["--s1", "--s2"]} />
+            : <Lines cats={d.paws.per_day.map((x) => md(x.day))} series={[{ name: "Earned", color: "--s1", values: earned }, { name: "Spent", color: "--s2", values: spent }]} every={every} />}
         </Card>
 
         <Card title="Paws people hold now" sub={`Accounts by their paws balance today, among accounts that ever earned or spent a paw.${ignores}`}
@@ -200,13 +211,13 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
           <HBars rows={balances} colors={["--o250", "--o350", "--o450", "--o550"]} />
         </Card>
 
-        <Card title={`First-run steps (last ${range.days} days)`} sub={`How many new installs reached each step, in the order the first run goes. First check-in counts Save and Skip (${fmt(f.checkin_skip)} skipped). The starter pet pick comes after the account (see Starter pet picks). Installs, not people. ${platformNote}`}
+        <Card title={`First-run steps (${words.title})`} sub={`How many new installs reached each step, in the order the first run goes. First check-in counts Save and Skip (${fmt(f.checkin_skip)} skipped). The starter pet pick comes after the account (see Starter pet picks). Installs, not people. ${platformNote}`}
               src={<><code>funnel_daily</code>: <code>first_open</code> → <code>checkin_done</code> (of which <code>checkin_skip</code>) → <code>consent_shown</code> → <code>consent_continue</code> → <code>account_ok</code>.</>}
               table={{ head: ["Step", "Installs"], rows: funnel }}>
           <HBars rows={funnel} colors={["--o250", "--o350", "--o450", "--o550", "--o550"]} />
         </Card>
 
-        <Card title={`App versions in use (last ${range.days} days)`} sub={`Share of daily active installs on each version line. Installs, not people. ${platformNote}`}
+        <Card title={`App versions in use (${words.title})`} sub={`Share of daily active installs on each version line. Installs, not people. ${platformNote}`}
               src={<><code>pet_daily</code> event <code>active</code> by <code>platform</code>, <code>app_version</code>.</>}
               legend={groups.map((g, i) => [g, verColors[i]] as [string, string])}
               table={{ head: ["Platform", ...groups], rows: verRows.map(([p, v]) => [p, ...v]) }}>
