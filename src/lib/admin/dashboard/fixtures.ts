@@ -27,7 +27,8 @@ function weeks(from: string, to: string): string[] {
 }
 
 const PETS = ["bo", "monkey", "shiba", "capybara", "mangotree", "kuma", "penguin", "chick", "moon", "mochi", "hamster", "fen"];
-// Where people are: more than a card has rows for.
+// Where people are: more than a card has rows for. The last three have few accounts in all: the list of those, below, doesn't
+// name them.
 const COUNTRIES = ["BR", "US", "ID", "VN", "DE", "not set", "IN", "MX", "FR", "ES", "JP", "GB", "PH", "IT", "PL", "KE", "CA"];
 
 // So many over the rows, each in one of them: a quarter of those left in each row, and what's left after that in the last.
@@ -128,8 +129,14 @@ export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
         { country: "DE", n: 88 },
         { country: "FR", n: 61 },
         { country: "ES", n: 40 },
+        { country: "IN", n: 30 },
+        { country: "MX", n: 26 },
+        { country: "JP", n: 20 },
+        { country: "GB", n: 14 },
+        { country: "PH", n: 9 },
+        { country: "IT", n: 6 },
         { country: "not set", n: 120 },
-        { country: "other", n: 123 },
+        { country: "other", n: 18 },
       ],
       floor: 5,
     },
