@@ -19,8 +19,11 @@
   border: 1px solid var(--control); background: var(--surface); color: var(--ink);
 }
 .filters a[aria-current="true"] { border-color: var(--accent); font-weight: 600; }
-.since { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--ink-2); }
 .fixtures { flex-basis: 100%; margin: 0; font-size: 13px; padding: 8px 12px; border-radius: 10px; background: var(--warn); color: var(--warn-text); }
+/* The page's two parts: the days picked, and right now under a line of its own. */
+.part h2 { font-size: 18px; font-weight: 600; margin: 0; }
+.since { margin: 2px 0 12px; font-size: 13px; color: var(--ink-2); }
+.now { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 24px; }
 .tiles { margin: 0 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 12px; }
 .tile { background: var(--surface); border-radius: 14px; box-shadow: 0 0 0 1px var(--line); padding: 14px 16px; }
 .tile .k { font-size: 12px; color: var(--ink-2); }
@@ -28,8 +31,9 @@
 .tile .d { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr)); gap: 16px; }
 .card { min-width: 0; background: var(--surface); border-radius: 14px; box-shadow: 0 0 0 1px var(--line); padding: 16px 18px 12px; }
-.card h2 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
+.card h3 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
 .sub { font-size: 12px; color: var(--ink-2); margin: 0 0 8px; }
+.empty { margin: 12px 0 16px; font-size: 13px; color: var(--ink-2); }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); margin: 0 0 4px; flex-wrap: wrap; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 .src { font-size: 11px; color: var(--ink-2); margin-top: 6px; border-top: 1px solid var(--grid); padding-top: 6px; }
