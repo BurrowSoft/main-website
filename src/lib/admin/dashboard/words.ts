@@ -1,6 +1,6 @@
 // The page's words for a range: "today", "yesterday" or "last N days", never "1 days"; and which hours its days are by
 // the reader's clock.
-import { BALANCE_BANDS, OLD_BALANCE_BANDS, type Paws, type Range } from "./contract";
+import { BALANCE_BANDS, type Clock, OLD_BALANCE_BANDS, type Paws, type Range, offsetOf } from "./contract";
 
 export function rangeWords(days: Range["days"]): { filter: string; title: string; nothing: string } {
   if (days === 1) return { filter: "Today", title: "today", nothing: "Nothing so far today." };
@@ -17,17 +17,38 @@ export function balanceRows(balances: Paws["balances"]): [string, number][] {
 
 const DAY_MS = 86_400_000;
 
-// The range is in UTC days, so by the reader's clock they start somewhere else, some of them on another date: this says
-// when. Each moment is worked out by itself, since their clock can change in between. The browser's own time zone,
-// unless a test gives one.
-export function dayWords({ from, to, days }: Range, now: Date, timeZone?: string): string {
+// A day starts `offset` minutes before midnight UTC (no offset: the answer had no clock, and days are UTC). By the reader's
+// clock that can be any hour, and another date: this says when. Each moment is worked out by itself, since their clock can
+// change in between. The browser's own time zone, unless a test gives one.
+export function dayWords({ from, to, days, offset }: Range & { offset?: number }, now: Date, timeZone?: string): string {
   const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
   const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone });
   const on = (ms: number) => `${clock.format(ms)} on ${date.format(ms)}`;
-  const start = (day: string) => Date.parse(`${day}T00:00:00Z`);
-  const last = start(to);
+  const start = (day: string) => Date.parse(`${day}T00:00:00Z`) - (offset ?? 0) * 60_000;
+  const first = start(from), last = start(to), end = last + DAY_MS;
+  const today = date.format(last) === date.format(now);
+  // Their own midnight needs no hour, but only when it's true of every moment the line is about.
+  const midnight = (ms: number) => clock.format(ms) === "00:00";
+  if (offset !== undefined && midnight(first) && midnight(last)) {
+    if (days === "yesterday" && midnight(end)) return `All of ${date.format(last)}, midnight to midnight.`;
+    if (days !== "yesterday" && today) return days === 1 ? "Since midnight." : `Since ${date.format(first)}, today included.`;
+  }
   const starts = `Moodbow's day starts at ${clock.format(last)} your time.`;
-  if (days === "yesterday") return `${starts} This is ${on(last)} to ${on(last + DAY_MS)}.`;
-  if (days !== 1) return `${starts} This is everything since ${on(start(from))}.`;
-  return `${starts} This is everything since ${date.format(last) === date.format(now) ? "then" : `${clock.format(last)} yesterday`}.`;
+  if (days === "yesterday") return `${starts} This is ${on(last)} to ${on(end)}.`;
+  if (days !== 1) return `${starts} This is everything since ${on(first)}.`;
+  return `${starts} This is everything since ${today ? "then" : `${clock.format(last)} yesterday`}.`;
+}
+
+// For the app's own counters: a day has one stored number, so the days before the clock's first one stay UTC days, and
+// those started at another hour of the owner's clock. Nothing when the range (from its first day) has none of them.
+export function counterNote(first: string, clock: Clock | undefined): string {
+  const offset = offsetOf(clock);
+  if (offset === 0 || !clock?.from || first >= clock.from) return "";
+  const from = Date.parse(clock.from);
+  // The setting only has to look like a date. One that isn't counts as none: format() throws on 99 December, and 30 February
+  // would be read as a day in March.
+  if (Number.isNaN(from) || new Date(from).toISOString().slice(0, 10) !== clock.from) return "";
+  const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(from);
+  const hour = new Date(offset * 60_000).toISOString().slice(11, 16);
+  return ` Follows your midnight from ${date} on. Earlier days ran from ${hour} to ${hour}.`;
 }

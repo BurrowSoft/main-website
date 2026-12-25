@@ -6,7 +6,7 @@
 // with no keys at all. The browser never sees the URL, the key or the raw answer, only the rendered totals.
 import "server-only";
 import { configuredApps, fixturesOn } from "../client";
-import { type ApiError, type DashRequest, type Dashboard, apiError, isDashboard } from "./contract";
+import { type ApiError, type DashRequest, type Dashboard, type Platform, type Range, apiError, dashRequest, isDashboard, offsetOf, rangeOf } from "./contract";
 import { dashboardFixture } from "./fixtures";
 
 export type DashResult =
@@ -43,4 +43,25 @@ export async function loadDashboard(req: DashRequest, deps: Deps = {}): Promise<
   }
   if (status === 200) return isDashboard(json) ? { ok: true, value: json, fixtures: false } : { ok: false, error: "bad_answer" };
   return { ok: false, error: apiError(json) ?? "bad_answer" };
+}
+
+// The last answer's clock, in minutes east of UTC, so the next view asks for the right days at once. Only in this server's
+// memory: a new one starts at 0, and so does a test that sets it back.
+export const remembered = { offset: 0 };
+
+// The answer for the days picked, and which days they are. Only the database knows when a day starts, so when an answer
+// says that today is another day than the one asked for, it's asked once more, and drawn whatever it says then. If that
+// second one fails, so does the load: the first answer's "today" is the wrong day.
+export async function loadRange(days: string | undefined, platform: Platform | null, deps: Deps = {}): Promise<{ range: Range; result: DashResult }> {
+  const now = new Date();
+  const ask = async (range: Range) => {
+    const result = await loadDashboard(dashRequest(range, platform), deps);
+    if (result.ok) remembered.offset = offsetOf(result.value.people.clock);
+    return { range, result };
+  };
+  const first = await ask(rangeOf(days, now, remembered.offset));
+  if (!first.result.ok) return first;
+  const range = rangeOf(days, now, offsetOf(first.result.value.people.clock));
+  // The same last day is the same request, and its answer is here already.
+  return range.to === first.range.to ? first : ask(range);
 }

@@ -1,7 +1,7 @@
 // The words for each range and each group of paws, and which hours a range's days are on a reader's clock.
 import { describe, expect, it } from "vitest";
 import { RANGES, rangeOf } from "./contract";
-import { balanceRows, dayWords, rangeWords } from "./words";
+import { balanceRows, counterNote, dayWords, rangeWords } from "./words";
 
 describe("the words for a range", () => {
   it("Today and Yesterday are words of their own, and 3 days read as days", () => {
@@ -70,5 +70,86 @@ describe("which hours the days picked are, by the reader's clock", () => {
     // New York goes back an hour at 06:00 UTC on 1 November 2026, and forward at 07:00 UTC on 8 March.
     expect(line("yesterday", "2026-11-02T09:00:00Z", "America/New_York")).toBe(`${starts("20:00")}20:00 on 31 Oct to 19:00 on 1 Nov.`);
     expect(line("yesterday", "2026-03-09T09:00:00Z", "America/New_York")).toBe(`${starts("19:00")}19:00 on 7 Mar to 20:00 on 8 Mar.`);
+  });
+});
+
+// The same with a clock in the answer: the days start `offset` minutes before midnight UTC, at UTC+9 at 15:00 UTC.
+const withClock = (days: string, now: string, timeZone: string, offset = 540) => dayWords({ ...rangeOf(days, new Date(now), offset), offset }, new Date(now), timeZone);
+
+describe("which hours they are when the answer has a clock", () => {
+  it("their own midnight: no hour, and their own dates", () => {
+    const now = "2026-12-25T16:00:00Z";
+    expect(withClock("1", now, "Asia/Tokyo")).toBe("Since midnight.");
+    expect(withClock("yesterday", now, "Asia/Tokyo")).toBe("All of 25 Dec, midnight to midnight.");
+    expect(withClock("3", now, "Asia/Tokyo")).toBe("Since 24 Dec, today included.");
+    expect(withClock("7", now, "Asia/Tokyo")).toBe("Since 20 Dec, today included.");
+    expect(withClock("30", now, "Asia/Tokyo")).toBe("Since 27 Nov, today included.");
+  });
+
+  it("on either side of that midnight, the day it is there", () => {
+    expect(withClock("1", "2026-12-25T14:59:59Z", "Asia/Tokyo")).toBe("Since midnight.");
+    expect(withClock("yesterday", "2026-12-25T14:59:59Z", "Asia/Tokyo")).toBe("All of 24 Dec, midnight to midnight.");
+    expect(withClock("yesterday", "2026-12-25T15:00:00Z", "Asia/Tokyo")).toBe("All of 25 Dec, midnight to midnight.");
+    expect(withClock("yesterday", "2026-12-31T15:00:00Z", "Asia/Tokyo")).toBe("All of 31 Dec, midnight to midnight.");
+  });
+
+  it("another hour for the reader: the hours, from when the days really start", () => {
+    const now = "2026-12-25T16:00:00Z";
+    expect(withClock("1", now, "Europe/London")).toBe(`${starts("15:00")}everything since then.`);
+    expect(withClock("yesterday", now, "Europe/London")).toBe(`${starts("15:00")}15:00 on 24 Dec to 15:00 on 25 Dec.`);
+    expect(withClock("7", now, "Europe/London")).toBe(`${starts("15:00")}everything since 15:00 on 19 Dec.`);
+    expect(withClock("1", now, "America/New_York")).toBe(`${starts("10:00")}everything since then.`);
+    expect(withClock("yesterday", now, "America/New_York")).toBe(`${starts("10:00")}10:00 on 24 Dec to 10:00 on 25 Dec.`);
+    expect(withClock("7", now, "America/New_York")).toBe(`${starts("10:00")}everything since 10:00 on 19 Dec.`);
+    // After their own midnight.
+    expect(withClock("1", "2026-12-26T09:00:00Z", "Europe/London")).toBe(`${starts("15:00")}everything since 15:00 yesterday.`);
+    expect(withClock("1", "2026-12-26T09:00:00Z", "America/New_York")).toBe(`${starts("10:00")}everything since 10:00 yesterday.`);
+  });
+
+  it("a clock at UTC: midnight in London in winter, and not in New York", () => {
+    const now = "2026-12-25T09:00:00Z";
+    expect(withClock("1", now, "Europe/London", 0)).toBe("Since midnight.");
+    expect(withClock("yesterday", now, "Europe/London", 0)).toBe("All of 24 Dec, midnight to midnight.");
+    expect(withClock("1", now, "America/New_York", 0)).toBe(`${starts("19:00")}everything since 19:00 yesterday.`);
+  });
+
+  it("30 days over London's clock change: each end has its own hour, and it's no midnight unless both are", () => {
+    // London goes back an hour on 25 October 2026.
+    const now = "2026-11-10T09:00:00Z";
+    expect(withClock("30", now, "Europe/London")).toBe(`${starts("15:00")}everything since 16:00 on 11 Oct.`);
+    // The last day starts at their midnight, and the first one didn't.
+    expect(withClock("30", now, "Europe/London", 0)).toBe(`${starts("00:00")}everything since 01:00 on 12 Oct.`);
+    // The other way round.
+    expect(withClock("30", now, "Europe/London", 60)).toBe(`${starts("23:00")}everything since 00:00 on 12 Oct.`);
+    // And with no change in between.
+    expect(withClock("7", now, "Europe/London", 0)).toBe("Since 4 Nov, today included.");
+  });
+
+  it("the day London's clock changes: it doesn't end, or start, at midnight", () => {
+    // Forward at 01:00 UTC on 29 March 2026.
+    expect(withClock("yesterday", "2026-03-30T09:00:00Z", "Europe/London", 0)).toBe(`${starts("00:00")}00:00 on 29 Mar to 01:00 on 30 Mar.`);
+    expect(withClock("yesterday", "2026-10-26T09:00:00Z", "Europe/London", 0)).toBe(`${starts("01:00")}01:00 on 25 Oct to 00:00 on 26 Oct.`);
+    expect(withClock("1", "2026-03-29T22:59:00Z", "Europe/London", 0)).toBe("Since midnight.");
+    // 00:30 on 30 March for them, and Moodbow's day of the 29th isn't over.
+    expect(withClock("1", "2026-03-29T23:30:00Z", "Europe/London", 0)).toBe(`${starts("00:00")}everything since 00:00 yesterday.`);
+  });
+});
+
+describe("the counters' days from before the clock", () => {
+  const clock = { offset_min: 540, from: "2026-12-20" };
+
+  it("while the range has a day before the clock's first one: from when, and which hours the others ran", () => {
+    for (const first of ["2026-12-19", "2026-11-26"]) expect(counterNote(first, clock), first).toBe(" Follows your midnight from 20 Dec on. Earlier days ran from 09:00 to 09:00.");
+    for (const first of ["2026-12-20", "2026-12-21", "2027-01-01"]) expect(counterNote(first, clock), first).toBe("");
+  });
+
+  it("the hour is 00:00 UTC by the clock, also west of UTC", () => {
+    expect(counterNote("2026-12-19", { ...clock, offset_min: -300 })).toBe(" Follows your midnight from 20 Dec on. Earlier days ran from 19:00 to 19:00.");
+  });
+
+  it("nothing for UTC days: no clock, one at 0 or one that can't be, or no first day (or one that is no date)", () => {
+    for (const other of [undefined, { ...clock, offset_min: 0 }, { ...clock, offset_min: 9999 }, { ...clock, from: null }]) expect(counterNote("2026-12-19", other), JSON.stringify(other)).toBe("");
+    for (const from of ["2026-13-01", "2026-12-99", "2099-99-99", "2027-02-29", "2027-02-30"]) expect(counterNote("2026-12-19", { ...clock, from }), from).toBe("");
+    expect(counterNote("2026-12-19", { ...clock, from: "2028-02-29" })).toBe(" Follows your midnight from 29 Feb on. Earlier days ran from 09:00 to 09:00.");
   });
 });

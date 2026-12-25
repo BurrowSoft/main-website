@@ -3,15 +3,24 @@
 //   Request:  {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "platform"?: "android" | "ios"}, no other key;
 //             from <= to, at most 120 days counting both ends. No platform = all platforms (never null).
 //   Answer:   200 {people, activity, plus, pets, paws, installs, countries}; else {"error": <code>}.
+// The keys with a ? came later, all in one migration: an answer has all of them or none. Without them the page leaves out
+// what they draw, with no zero in its place.
 
 export const PLATFORMS = ["android", "ios"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 export type DashRequest = { from: string; to: string; platform?: Platform };
 
+// Where a counting day starts: whole minutes east of UTC, and the first full day by that clock. 0 and null = UTC days.
+export type Clock = { offset_min: number; from: string | null };
 export type People = {
   accounts: { guest: number; email: number };
   new_per_day: { day: string; guest: number; email: number }[];
   onboarded_per_day: { day: string; n: number }[];
+  clock?: Clock;
+  // Only the accounts made in the range: ISO-2 codes and "not set", biggest first, with no floor.
+  new_countries?: { country: string; n: number }[];
+  // Free trials started in the range, each person's first.
+  trials_started?: number;
 };
 export type Activity = {
   active_per_day: { day: string; n: number }[];
@@ -37,8 +46,12 @@ export type OwnedHow = (typeof OWNED_HOW)[number];
 export const PER_PET_KEYS = ["wanted", "plus_started", "looked_at", "chose", "hidden", "shown"] as const;
 export type PerPetKey = (typeof PER_PET_KEYS)[number];
 export type PerPet = { pet: string } & Record<PerPetKey, number>;
+export const GOT_HOW = ["paws", "starter"] as const;
+export type GotHow = (typeof GOT_HOW)[number];
 export type Pets = {
   owned: { pet: string; how: OwnedHow; n: number }[];
+  // The pets people got in the range. The old-account gift isn't in it.
+  got?: { pet: string; how: GotHow; n: number }[];
   per_pet: PerPet[];
 };
 
@@ -91,6 +104,7 @@ const nums = (o: unknown, keys: readonly string[]) => isObj(o) && keys.every((k)
 // These keys and no other, so two sets of groups can't be mixed.
 const onlyNums = (o: unknown, keys: readonly string[]) => nums(o, keys) && Object.keys(o as object).length === keys.length;
 const rows = (a: unknown, check: (r: Record<string, unknown>) => boolean) => Array.isArray(a) && a.every((r) => isObj(r) && check(r));
+const isClock = (v: unknown) => isObj(v) && isNum(v.offset_min) && (v.from === null || isDay(v.from));
 
 export function isDashboard(v: unknown): v is Dashboard {
   if (!isObj(v)) return false;
@@ -100,6 +114,9 @@ export function isDashboard(v: unknown): v is Dashboard {
     nums(people.accounts, ["guest", "email"]) &&
     rows(people.new_per_day, (r) => isDay(r.day) && isNum(r.guest) && isNum(r.email)) &&
     rows(people.onboarded_per_day, (r) => isDay(r.day) && isNum(r.n)) &&
+    (people.clock === undefined || isClock(people.clock)) &&
+    (people.new_countries === undefined || rows(people.new_countries, (r) => isStr(r.country) && isNum(r.n))) &&
+    (people.trials_started === undefined || isNum(people.trials_started)) &&
     isObj(activity) &&
     rows(activity.active_per_day, (r) => isDay(r.day) && isNum(r.n)) &&
     rows(activity.per_week, (r) => isDay(r.week) && isNum(r.active) && isNum(r.returning)) &&
@@ -109,6 +126,7 @@ export function isDashboard(v: unknown): v is Dashboard {
     nums(plus.by_store, ["play", "apple", "stripe"]) &&
     isObj(pets) &&
     rows(pets.owned, (r) => isStr(r.pet) && (OWNED_HOW as readonly unknown[]).includes(r.how) && isNum(r.n)) &&
+    (pets.got === undefined || rows(pets.got, (r) => isStr(r.pet) && (GOT_HOW as readonly unknown[]).includes(r.how) && isNum(r.n))) &&
     rows(pets.per_pet, (r) => isStr(r.pet) && PER_PET_KEYS.every((k) => isNum(r[k]))) &&
     isObj(paws) &&
     rows(paws.per_day, (r) => isDay(r.day) && isNum(r.earned) && isNum(r.spent) && isNum(r.gifted)) &&
@@ -127,11 +145,17 @@ export function isDashboard(v: unknown): v is Dashboard {
 export const RANGES = [1, "yesterday", 3, 7, 30, 90] as const;
 export type Range = { from: string; to: string; days: (typeof RANGES)[number] };
 
-// In RANGES: N days ending today (UTC), counting both ends (1 = today alone), or yesterday, the whole UTC day before
-// today; anything else is 30.
-export function rangeOf(days: string | undefined, now: Date = new Date()): Range {
+// The clock's minutes east of UTC. One the database wouldn't take (not whole, or outside -720..840) is 0, as it is there.
+export function offsetOf(clock: Clock | undefined): number {
+  const min = clock?.offset_min ?? 0;
+  return Number.isInteger(min) && min >= -720 && min <= 840 ? min : 0;
+}
+
+// In RANGES: N days ending today, counting both ends (1 = today alone), or yesterday, the whole day before today; anything
+// else is 30. Today is the counting day of `now`: a day starts `offset` minutes before midnight UTC.
+export function rangeOf(days: string | undefined, now: Date = new Date(), offset = 0): Range {
   const n = RANGES.find((r) => String(r) === days) ?? 30;
-  const iso = (ago: number) => new Date(now.getTime() - ago * 86_400_000).toISOString().slice(0, 10);
+  const iso = (ago: number) => new Date(now.getTime() + offset * 60_000 - ago * 86_400_000).toISOString().slice(0, 10);
   return n === "yesterday" ? { from: iso(1), to: iso(1), days: n } : { from: iso(n - 1), to: iso(0), days: n };
 }
 
