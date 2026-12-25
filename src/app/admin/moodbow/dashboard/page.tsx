@@ -7,7 +7,7 @@ import { isAdmin } from "@/lib/admin/auth";
 import { loadRange } from "@/lib/admin/dashboard/client";
 import { type Dashboard, type GotHow, type PerPetKey, type Platform, type Range, RANGES, offsetOf, platformOf } from "@/lib/admin/dashboard/contract";
 import { petName } from "@/lib/admin/dashboard/pets";
-import { balanceRows, counterNote, rangeWords } from "@/lib/admin/dashboard/words";
+import { average, balanceRows, counterNote, rangeWords } from "@/lib/admin/dashboard/words";
 import { SignOutButton } from "../../suggestions/SignOutButton";
 import { Card, fmt, HBars, HStack, Lines, VStack } from "./charts";
 import { Since } from "./since";
@@ -64,7 +64,7 @@ function Header({ range, platform, fixtures }: { range: Range; platform: Platfor
 const md = (iso: string) => iso.slice(5, 10);
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const regions = new Intl.DisplayNames(["en"], { type: "region" });
-// A code that isn't one shows as itself: regions.of throws on it, and a list with no floor has every account's in it.
+// A code that isn't one shows as itself: regions.of throws on it.
 const countryName = (c: string) => (c === "other" ? "Other" : c === "not set" ? "Not set" : /^([a-z]{2}|[0-9]{3})$/i.test(c) ? regions.of(c) ?? c : c);
 
 // Top n by value, the rest folded into one "Other …" row.
@@ -81,10 +81,16 @@ function byPet(rows: { pet: string; n: number }[]): [string, number][] {
   return [...m].map(([k, v]) => [petName(k), v]);
 }
 
-// The ten biggest countries, and the rest in one row. "Not set" isn't a country: it has its own row, after them.
-function byCountry(all: { country: string; n: number }[]): [string, number][] {
-  const rows = (set: boolean) => all.filter((c) => (c.country !== "not set") === set).map((c): [string, number] => [countryName(c.country), c.n]);
-  return [...topN(rows(true), 10, (k) => `Other ${k} countries`), ...rows(false)];
+// A country goes by its name only when the answer's list of all accounts names it too: those have `floor` accounts or more in all,
+// as the privacy text says. The ten biggest of them, then all the others in one row, then "Not set", which is no country.
+function byCountry(d: Dashboard, all: { country: string; n: number }[]): [string, number][] {
+  const named = new Set(d.countries.countries.map((c) => c.country).filter((c) => c !== "other" && c !== "not set"));
+  const biggest = all.filter((c) => named.has(c.country)).sort((a, b) => b.n - a.n).slice(0, 10);
+  const notSet = all.filter((c) => c.country === "not set");
+  const row = (c: { country: string; n: number }): [string, number] => [countryName(c.country), c.n];
+  const others = sum(all.map((c) => c.n)) - sum([...biggest, ...notSet].map((c) => c.n));
+  const rest: [string, number][] = others > 0 ? [["Other countries", others]] : [];
+  return [...biggest.map(row), ...rest, ...notSet.map(row)];
 }
 
 // One per-pet counter as rows; only through PerPetKey, so a renamed counter fails the type check.
@@ -92,8 +98,8 @@ function perPet(d: Dashboard, key: PerPetKey): [string, number][] {
   return byPet(d.pets.per_pet.map((p) => ({ pet: p.pet, n: p[key] }))).filter(([, n]) => n > 0);
 }
 
-// Two parts and nothing in between (UX, 25 Dec): the days picked, where every number is only from those days, and right
-// now, where every number is a total up to this moment and the page says so.
+// Everything is about the days picked: every number is only from those days. The totals up to this moment are still there,
+// behind one closed line at the very end, and the page says that the date doesn't change them (UX, 25 Dec).
 function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Platform | null }) {
   const words = rangeWords(range.days);
   // One day (or one week) is one number for each colour, and a line or a column of it says nothing: bars with the number.
@@ -110,17 +116,26 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
   // This week up to now, with every range that ends today. Yesterday's answer ends with yesterday, so it hasn't got it.
   const thisWeek = range.days === "yesterday" ? undefined : weeks[weeks.length - 1];
   const earned = d.paws.per_day.map((x) => x.earned);
+  const given = d.paws.per_day.map((x) => x.gifted);
   const spent = d.paws.per_day.map((x) => x.spent);
   const owned = topN(byPet(d.pets.owned), 7, (k) => `Other ${k} pets`);
   const starter = topN(byPet(d.pets.owned.filter((o) => o.how === "starter")), 6, (k) => `Other ${k} pets`);
   // These came with the database's clock: without them in the answer, their tile and cards aren't there, and the words are
   // those of UTC days.
-  const { clock, trials_started: trials } = d.people;
-  const newFrom = d.people.new_countries && byCountry(d.people.new_countries);
+  const { clock, trials_started: started, trials } = d.people;
+  const newFrom = d.people.new_countries && byCountry(d, d.people.new_countries);
   const got = (how: GotHow, n: number) => d.pets.got && topN(byPet(d.pets.got.filter((g) => g.how === how)), n, (k) => `Other ${k} pets`);
   const picks = got("starter", 6);
   const bought = got("paws", 7);
   const note = counterNote(range.from, clock);
+  // And these after it: a card whose key isn't in the answer isn't there either.
+  const activeFrom = d.activity.active_countries && byCountry(d, d.activity.active_countries);
+  const inUse = d.pets.in_use && topN(byPet(d.pets.in_use), 7, (k) => `Other ${k} pets`);
+  const held = d.paws.held && balanceRows(d.paws.held);
+  const plans: [string, number][] | undefined = trials && [["Yearly", trials.by_plan.yearly], ["Monthly", trials.by_plan.monthly], ["Web (plan not known)", trials.by_plan.other]];
+  const stores: [string, number][] | undefined = trials && [["Google Play", trials.by_store.play], ["App Store", trials.by_store.apple], ["Web", trials.by_store.stripe]];
+  // The pets' rows are whole sums, so "Other" adds up before it's divided: one day shows them, more days a day's average.
+  const installs = (n: number) => (oneDay || range.days === "yesterday" ? fmt(n) : average(n / range.days));
   const wanted = topN(perPet(d, "wanted"), 7, (k) => `Other ${k} pets`);
   const plusFromPet = topN(perPet(d, "plus_started"), 5, () => "Other");
   const f = d.installs.funnel;
@@ -144,6 +159,7 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
   const platformNote = platform ? `${platform === "android" ? "Android" : "iPhone"} only.` : "All platforms.";
   // Cards fed by accounts or pet counters ignore the platform filter; say so plainly when one is set.
   const ignores = platform ? " Shows all platforms: this card ignores the platform filter." : "";
+  const small = ` Countries with fewer than ${d.countries.floor} accounts in all are in Other countries.`;
   // A card with nothing to draw says so.
   const nothing = (...counts: number[]) => (sum(counts) > 0 ? undefined : words.nothing);
   const noRows = (rows: [string, number][]) => (rows.length > 0 ? undefined : "Nothing so far.");
@@ -157,8 +173,8 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
           <Tile k="New people" v={fmt(sum(guests) + sum(emails))} dd={accounts(sum(guests), sum(emails))} />
           {oneDay ? <Tile k="Active people" v={fmt(sum(active))} dd="checked in that day" />
             : <Tile k="Active people per day" v={fmt(Math.round(sum(active) / Math.max(active.length, 1)))} dd="on average" />}
-          <Tile k="Paws earned" v={fmt(sum(earned))} dd={`${fmt(sum(spent))} spent on pets`} />
-          {trials !== undefined && <Tile k="Free trials started" v={fmt(trials)} dd="each person's first" />}
+          <Tile k="Paws earned" v={fmt(sum(earned))} dd={`${fmt(sum(given))} given, ${fmt(sum(spent))} spent`} />
+          {started !== undefined && <Tile k="Free trials started" v={fmt(started)} dd="each person's first" />}
         </div>
 
         <div className={s.grid}>
@@ -172,7 +188,7 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
           </Card>
 
           {newFrom && (
-            <Card title={`Where new people are (${words.title})`} sub={`New people by the country in their account.${ignores}`}
+            <Card title={`Where new people are (${words.title})`} sub={`New people by the country in their account.${ignores}${small}`}
                   src={<><code>profiles.country</code>, by <code>auth.users.created_at</code>.</>}
                   empty={nothing(...newFrom.map(([, n]) => n))}
                   table={{ head: ["Country", "People"], rows: newFrom }}>
@@ -187,6 +203,15 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
             {oneDay ? <HBars rows={[["Checked in", sum(active)]]} />
               : <Lines cats={d.activity.active_per_day.map((x) => md(x.day))} series={[{ name: "Active", color: "--s1", values: active }]} labelEnds={false} every={every} />}
           </Card>
+
+          {activeFrom && (
+            <Card title={`Where active people are (${words.title})`} sub={`People who saved a check-in, by the country in their account.${ignores}${small}`}
+                  src={<><code>check_ins.created_at</code>, <code>profiles.country</code>.</>}
+                  empty={nothing(...activeFrom.map(([, n]) => n))}
+                  table={{ head: ["Country", "People"], rows: activeFrom }}>
+              <HBars rows={activeFrom} color="--s1" />
+            </Card>
+          )}
 
           {picks && (
             <Card title={`Starter pet picks (${words.title})`} sub={`The first pet new people chose with their 3 starting paws.${ignores}`}
@@ -206,14 +231,14 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
             </Card>
           )}
 
-          <Card title={oneDay ? `Paws earned and spent ${words.title}` : "Paws earned and spent per day"} sub={`Paws started on 23 Dec 2026.${clock ? "" : " Days are UTC."}${ignores}`}
-                src={<><code>paws_ledger.kind</code> (earn / spend), <code>amount</code>.</>}
-                legend={oneDay ? undefined : [["Earned", "--s1"], ["Spent", "--s2"]]}
-                empty={nothing(...earned, ...spent)}
-                table={{ head: ["Day", "Earned", "Spent", "Gifted"], rows: d.paws.per_day.map((x) => [x.day, x.earned, x.spent, x.gifted]) }}>
-            {oneDay ? <HBars rows={[["Earned", sum(earned)], ["Spent", sum(spent)]]} colors={["--s1", "--s2"]} />
-              : <Lines cats={d.paws.per_day.map((x) => md(x.day))} series={[{ name: "Earned", color: "--s1", values: earned }, { name: "Spent", color: "--s2", values: spent }]} every={every} />}
-          </Card>
+          {inUse && (
+            <Card title={`${oneDay ? "Pets in use" : "Pets in use per day"} (${words.title})`} sub={`The pet on screen in each active install${oneDay ? "" : ", per day on average"}. Installs, not people.${ignores}${note}`}
+                  src={<><code>pet_daily</code> event <code>active</code>, per pet.</>}
+                  empty={nothing(...inUse.map(([, n]) => n))}
+                  table={{ head: ["Pet", oneDay ? "Installs" : "Installs per day"], rows: inUse.map(([pet, n]) => [pet, installs(n)]) }}>
+              <HBars rows={inUse} color="--s1" show={installs} />
+            </Card>
+          )}
 
           <Card title={`Pets people want (${words.title})`} sub={`Taps on a pet they couldn't afford yet (the "Not enough paws" pop-up). Counted from app 2.2.4 on. Installs, not people.${ignores}${note}`}
                 src={<><code>pet_daily</code> event <code>locked</code>, per pet.</>}
@@ -221,6 +246,42 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
                 table={{ head: ["Pet", "Taps"], rows: wanted }}>
             <HBars rows={wanted} color="--s2" />
           </Card>
+
+          <Card title={oneDay ? `Paws earned, given and spent ${words.title}` : "Paws earned, given and spent per day"} sub={`Given = paws from us: 3 for each new account's first pet, and once 3 for each older account. Paws started on 23 Dec 2026.${clock ? "" : " Days are UTC."}${ignores}`}
+                src={<><code>paws_ledger.kind</code> (earn / gift, legacy_gift / spend), <code>amount</code>.</>}
+                legend={oneDay ? undefined : [["Earned", "--s1"], ["Given", "--s3"], ["Spent", "--s2"]]}
+                empty={nothing(...earned, ...given, ...spent)}
+                table={{ head: ["Day", "Earned", "Given", "Spent"], rows: d.paws.per_day.map((x) => [x.day, x.earned, x.gifted, x.spent]) }}>
+            {oneDay ? <HBars rows={[["Earned", sum(earned)], ["Given", sum(given)], ["Spent", sum(spent)]]} colors={["--s1", "--s3", "--s2"]} />
+              : <Lines cats={d.paws.per_day.map((x) => md(x.day))} series={[{ name: "Earned", color: "--s1", values: earned }, { name: "Given", color: "--s3", values: given }, { name: "Spent", color: "--s2", values: spent }]} every={every} />}
+          </Card>
+
+          {held && (
+            <Card title={`Paws active people hold (${words.title})`} sub={`People who saved a check-in, by the paws they ${range.days === 1 ? "have now" : "had at the end of it"}.${ignores}`}
+                  src={<><code>check_ins.created_at</code>; <code>paws_ledger</code> up to the end of the range, summed per account.</>}
+                  empty={nothing(...held.map(([, n]) => n))}
+                  table={{ head: ["Balance", "People"], rows: held }}>
+              <HBars rows={held} color="--s1" />
+            </Card>
+          )}
+
+          {plans && (
+            <Card title={`Free trials started (${words.title}), by plan`} sub={`Each person's first free week, by the plan they are on now. Plus bought without a free week isn't in it: we don't store when it began.${ignores}`}
+                  src={<><code>entitlements.trial_started_at</code>; plan from <code>store_product_id</code>.</>}
+                  empty={nothing(...plans.map(([, n]) => n))}
+                  table={{ head: ["Plan", "People"], rows: plans }}>
+              <HBars rows={plans} colors={["--s1", "--s2", "--s3"]} />
+            </Card>
+          )}
+
+          {stores && (
+            <Card title={`Free trials started (${words.title}), by store`} sub={`The same free weeks, by where they were started.${ignores}`}
+                  src={<><code>entitlements.trial_started_at</code>, <code>source</code>.</>}
+                  empty={nothing(...stores.map(([, n]) => n))}
+                  table={{ head: ["Store", "People"], rows: stores }}>
+              <HBars rows={stores} colors={["--s1", "--s2", "--s3"]} />
+            </Card>
+          )}
 
           <Card title={`Plus started from a pet (${words.title})`} sub={`Plus purchases started from the pet picker, by the pet on screen. Installs, not people.${ignores}${note}`}
                 src={<><code>pet_daily</code> event <code>bought</code>, per pet.</>}
@@ -257,8 +318,10 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
         </div>
       </section>
 
-      <section className={`${s.part} ${s.now}`} aria-labelledby="now">
-        <h2 id="now">Right now</h2>
+      {/* Another key is another element, and a new one is closed: no range or platform keeps an opened one. The filters are
+          plain links today, a whole new page each; this holds if that changes. */}
+      <details key={`${range.days} ${platform}`} className={`${s.part} ${s.totals}`}>
+        <summary><h2>All-time totals</h2></summary>
         <p className={s.since}>Totals up to this moment. The date you pick doesn&apos;t change them.</p>
         <div className={s.tiles}>
           <Tile k="People with an account" v={fmt(d.people.accounts.guest + d.people.accounts.email)} dd={accounts(d.people.accounts.guest, d.people.accounts.email)} />
@@ -306,7 +369,7 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
             <HBars rows={countries} color="--s1" />
           </Card>
         </div>
-      </section>
+      </details>
 
       <footer className={s.footer}>
         Counts that come from accounts cover <b>people who still have an account</b>: when someone deletes theirs, or a guest account is

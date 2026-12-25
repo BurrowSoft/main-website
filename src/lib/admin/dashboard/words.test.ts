@@ -1,7 +1,7 @@
-// The words for each range and each group of paws, and which hours a range's days are on a reader's clock.
+// The words for each range and each group of paws, a day's average, and which hours a range's days are on a reader's clock.
 import { describe, expect, it } from "vitest";
 import { RANGES, rangeOf } from "./contract";
-import { balanceRows, counterNote, dayWords, rangeWords } from "./words";
+import { average, balanceRows, counterNote, dayWords, rangeWords } from "./words";
 
 describe("the words for a range", () => {
   it("Today and Yesterday are words of their own, and 3 days read as days", () => {
@@ -22,6 +22,16 @@ describe("the groups of paws people hold", () => {
 
   it("the four the function sent before", () => {
     expect(balanceRows({ "0": 1, "1-9": 2, "10-49": 3, "50+": 4 })).toEqual([["0 paws", 1], ["1–9", 2], ["10–49", 3], ["50 or more", 4]]);
+  });
+});
+
+describe("a day's average", () => {
+  it("always one decimal, whole numbers too", () => {
+    expect([12, 1234.56, 50 / 7, 0.1, 0].map(average)).toEqual(["12.0", "1,234.6", "7.1", "0.1", "0.0"]);
+  });
+
+  it("more than nothing is never 0.0: under what one decimal can say, it's <0.1", () => {
+    expect([0.04, 1 / 30, 1 / 90, 2 / 30].map(average)).toEqual(["<0.1", "<0.1", "<0.1", "0.1"]);
   });
 });
 

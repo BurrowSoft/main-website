@@ -3,8 +3,8 @@
 //   Request:  {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "platform"?: "android" | "ios"}, no other key;
 //             from <= to, at most 120 days counting both ends. No platform = all platforms (never null).
 //   Answer:   200 {people, activity, plus, pets, paws, installs, countries}; else {"error": <code>}.
-// The keys with a ? came later, all in one migration: an answer has all of them or none. Without them the page leaves out
-// what they draw, with no zero in its place.
+// The keys with a ? came later, in two migrations: clock, new_countries, trials_started and got first, then trials,
+// active_countries, in_use and held. Without one the page leaves out what it draws, with no zero in its place.
 
 export const PLATFORMS = ["android", "ios"] as const;
 export type Platform = (typeof PLATFORMS)[number];
@@ -21,9 +21,13 @@ export type People = {
   new_countries?: { country: string; n: number }[];
   // Free trials started in the range, each person's first.
   trials_started?: number;
+  // The same ones by the plan and the store in their row now: each of the two adds up to trials_started.
+  trials?: Pick<Plus, "by_plan" | "by_store">;
 };
 export type Activity = {
   active_per_day: { day: string; n: number }[];
+  // The people active in the range, each once however many days, by country as in new_countries.
+  active_countries?: { country: string; n: number }[];
   // Weeks start on Monday; the first week is counted whole even when `from` falls mid-week.
   per_week: { week: string; active: number; returning: number }[];
 };
@@ -52,6 +56,8 @@ export type Pets = {
   owned: { pet: string; how: OwnedHow; n: number }[];
   // The pets people got in the range. The old-account gift isn't in it.
   got?: { pet: string; how: GotHow; n: number }[];
+  // The pet on screen, one for each active install and day: more than one day is the sum of its days.
+  in_use?: { pet: string; n: number }[];
   per_pet: PerPet[];
 };
 
@@ -63,6 +69,8 @@ export type Paws = {
   per_day: { day: string; earned: number; spent: number; gifted: number }[];
   // Only accounts with any ledger row.
   balances: Record<(typeof BALANCE_BANDS)[number], number> | Record<(typeof OLD_BALANCE_BANDS)[number], number>;
+  // The people of active_countries, by the paws they had at the end of the range.
+  held?: Record<(typeof BALANCE_BANDS)[number], number>;
 };
 
 export const FUNNEL_STEPS = ["first_open", "checkin_done", "checkin_skip", "consent_shown", "consent_continue", "account_ok"] as const;
@@ -105,6 +113,7 @@ const nums = (o: unknown, keys: readonly string[]) => isObj(o) && keys.every((k)
 const onlyNums = (o: unknown, keys: readonly string[]) => nums(o, keys) && Object.keys(o as object).length === keys.length;
 const rows = (a: unknown, check: (r: Record<string, unknown>) => boolean) => Array.isArray(a) && a.every((r) => isObj(r) && check(r));
 const isClock = (v: unknown) => isObj(v) && isNum(v.offset_min) && (v.from === null || isDay(v.from));
+const isPlansAndStores = (v: unknown) => isObj(v) && nums(v.by_plan, ["yearly", "monthly", "other"]) && nums(v.by_store, ["play", "apple", "stripe"]);
 
 export function isDashboard(v: unknown): v is Dashboard {
   if (!isObj(v)) return false;
@@ -117,20 +126,22 @@ export function isDashboard(v: unknown): v is Dashboard {
     (people.clock === undefined || isClock(people.clock)) &&
     (people.new_countries === undefined || rows(people.new_countries, (r) => isStr(r.country) && isNum(r.n))) &&
     (people.trials_started === undefined || isNum(people.trials_started)) &&
+    (people.trials === undefined || isPlansAndStores(people.trials)) &&
     isObj(activity) &&
     rows(activity.active_per_day, (r) => isDay(r.day) && isNum(r.n)) &&
     rows(activity.per_week, (r) => isDay(r.week) && isNum(r.active) && isNum(r.returning)) &&
+    (activity.active_countries === undefined || rows(activity.active_countries, (r) => isStr(r.country) && isNum(r.n))) &&
     nums(plus, ["plus_now", "trialing", "pending_cancel", "in_store_grace", "web_past_due"]) &&
-    isObj(plus) &&
-    nums(plus.by_plan, ["yearly", "monthly", "other"]) &&
-    nums(plus.by_store, ["play", "apple", "stripe"]) &&
+    isPlansAndStores(plus) &&
     isObj(pets) &&
     rows(pets.owned, (r) => isStr(r.pet) && (OWNED_HOW as readonly unknown[]).includes(r.how) && isNum(r.n)) &&
     (pets.got === undefined || rows(pets.got, (r) => isStr(r.pet) && (GOT_HOW as readonly unknown[]).includes(r.how) && isNum(r.n))) &&
+    (pets.in_use === undefined || rows(pets.in_use, (r) => isStr(r.pet) && isNum(r.n))) &&
     rows(pets.per_pet, (r) => isStr(r.pet) && PER_PET_KEYS.every((k) => isNum(r[k]))) &&
     isObj(paws) &&
     rows(paws.per_day, (r) => isDay(r.day) && isNum(r.earned) && isNum(r.spent) && isNum(r.gifted)) &&
     (onlyNums(paws.balances, BALANCE_BANDS) || onlyNums(paws.balances, OLD_BALANCE_BANDS)) &&
+    (paws.held === undefined || onlyNums(paws.held, BALANCE_BANDS)) &&
     isObj(installs) &&
     nums(installs.funnel, FUNNEL_STEPS) &&
     rows(installs.versions, (r) => (PLATFORMS as readonly unknown[]).includes(r.platform) && isStr(r.version) && isNum(r.n)) &&

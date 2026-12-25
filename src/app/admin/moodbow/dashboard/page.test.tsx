@@ -1,5 +1,5 @@
-// The page as the server sends it, with the made-up numbers: the days picked, then right now, and no total from one part
-// in the other. One day has no empty chart, and nothing says "1 days".
+// The page as the server sends it, with the made-up numbers: the days picked, then the all-time totals behind a closed line,
+// and no number from one part in the other. One day has no empty chart, and nothing says "1 days".
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { remembered } from "@/lib/admin/dashboard/client";
@@ -13,7 +13,7 @@ vi.mock("../../suggestions/SignOutButton", () => ({ SignOutButton: () => null })
 // The made-up numbers, unless a test changes some of them.
 const asIs = (d: Dashboard) => d;
 let change = asIs;
-// false: the answer as it is before the database step, without the clock and the keys that came with it.
+// false: the answer as it is before the clock, without it and the keys that came with it or after it.
 let ownerDay = false;
 vi.mock("@/lib/admin/dashboard/fixtures", async (original) => {
   const { dashboardFixture } = await original<typeof import("@/lib/admin/dashboard/fixtures")>();
@@ -34,11 +34,14 @@ afterEach(() => {
 });
 
 const html = async (days?: string, platform?: string) => renderToStaticMarkup(await DashboardPage({ searchParams: Promise.resolve({ days, platform }) }));
-// The page's two parts, by their headings.
+// The page's two parts: the days picked, and what's in the all-time totals (now). Those are one closed <details>, with the
+// footer right after it: opened, or in another place, there is no second part here.
+const TOTALS = /<details class="[^"]*"><summary><h2>All-time totals<\/h2><\/summary>/;
 const parts = (out: string) => {
   const [head = "", rest = ""] = out.split('<h2 id="days">');
-  const [picked = "", now = ""] = rest.split('<h2 id="now">');
-  return { head, picked, now };
+  const [picked = "", last = ""] = rest.split(TOTALS);
+  const [now = "", footer] = last.split("</details><footer ");
+  return { head, picked, now: footer === undefined ? "" : now };
 };
 const heading = (part: string) => part.slice(0, part.indexOf("</h2>"));
 const titles = (part: string) => [...part.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]);
@@ -49,8 +52,8 @@ const charts = (out: string) => out.match(/<svg [\s\S]*?<\/svg>/g) ?? [];
 const circles = (out: string) => out.match(/<circle /g)?.length ?? 0;
 const chosen = (out: string) => [...out.matchAll(/<a [^>]*aria-current="true"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
 
-const oneDay = (day: string) => [`New people ${day}`, `Active people ${day}`, `Paws earned and spent ${day}`, `Pets people want (${day})`, `Plus started from a pet (${day})`, `First-run steps (${day})`, `App versions in use (${day})`];
-const moreDays = (n: number) => ["New people per day", "Active people per day", "Paws earned and spent per day", `Pets people want (last ${n} days)`, `Plus started from a pet (last ${n} days)`, `First-run steps (last ${n} days)`, `App versions in use (last ${n} days)`];
+const oneDay = (day: string) => [`New people ${day}`, `Active people ${day}`, `Pets people want (${day})`, `Paws earned, given and spent ${day}`, `Plus started from a pet (${day})`, `First-run steps (${day})`, `App versions in use (${day})`];
+const moreDays = (n: number) => ["New people per day", "Active people per day", `Pets people want (last ${n} days)`, "Paws earned, given and spent per day", `Plus started from a pet (last ${n} days)`, `First-run steps (last ${n} days)`, `App versions in use (last ${n} days)`];
 const WEEKLY = "Weekly active and returning";
 const NOW = ["Plus right now, by plan", "Plus right now, by store", "Pets owned, all so far", "Starter pet picks, all so far", "Paws people hold now", "Where people are, all accounts"];
 
@@ -62,17 +65,31 @@ describe("the two parts", () => {
     ["7", "Last 7 days", [...moreDays(7), WEEKLY]],
     ["30", "Last 30 days", [...moreDays(30), WEEKLY]],
     ["90", "Last 90 days", [...moreDays(90), WEEKLY]],
-  ])("days=%s: %s has only its own cards, and right now always the same six", async (days, name, cards) => {
-    const { head, picked, now } = parts(await html(days));
+  ])("days=%s: %s has only its own cards, and the all-time totals, closed and last, always the same six", async (days, name, cards) => {
+    const out = await html(days);
+    const { head, picked, now } = parts(out);
     expect(heading(picked)).toBe(name);
     expect(titles(picked)).toEqual(cards);
-    expect(heading(now)).toBe("Right now");
     expect(titles(now)).toEqual(NOW);
     expect(titles(head)).toEqual([]);
-    expect(now).toContain("Totals up to this moment. The date you pick doesn&#x27;t change them.");
+    expect(now).toMatch(/^<p[^>]*>Totals up to this moment\. The date you pick doesn&#x27;t change them\.<\/p>/);
+    expect(out).not.toContain("Right now");
+    expect(out).not.toMatch(/<details[^>]* open/);
   });
 
-  it("no total is among the days picked, and none of their numbers is under right now", async () => {
+  it("another range or platform never keeps the totals open, even if a filter stops being a whole new page", async () => {
+    // What React goes by: with another key it's another element, and that one is closed.
+    const key = async (days: string, platform?: string): Promise<unknown> => {
+      const page = await DashboardPage({ searchParams: Promise.resolve({ days, platform }) });
+      const body = page.props.children[1];
+      return body.type(body.props).props.children.find((part: { type: unknown }) => part.type === "details").key;
+    };
+    const keys = new Set<unknown>();
+    for (const days of ["1", "yesterday", "3", "7", "30", "90"]) for (const platform of [undefined, "android", "ios"]) keys.add(await key(days, platform));
+    expect(keys.size).toBe(18);
+  });
+
+  it("no total is among the days picked, and none of their numbers is in the all-time totals", async () => {
     // Each number of one part is 88,0.. and each of the other 99,0..
     let a = 0, b = 0;
     change = (d) => ({
@@ -106,14 +123,14 @@ describe("the tiles", () => {
     people: { ...d.people, accounts: { guest: 420, email: 61 }, new_per_day: d.people.new_per_day.map((x) => ({ ...x, guest: 12, email: 3 })) },
     activity: { active_per_day: d.activity.active_per_day.map((x, i) => ({ ...x, n: 7 + i })), per_week: d.activity.per_week.map((x) => ({ ...x, active: 1041, returning: 18 })) },
     plus: { ...d.plus, plus_now: 14, trialing: 2 },
-    paws: { ...d.paws, per_day: d.paws.per_day.map((x) => ({ ...x, earned: 30, spent: 9 })) },
+    paws: { ...d.paws, per_day: d.paws.per_day.map((x) => ({ ...x, earned: 30, spent: 9, gifted: 3 })) },
   });
   const NOW_TILES = [["People with an account", "481", "420 guests, 61 with email"], ["Plus", "14", "incl. 2 on a free trial"], ["Active this week", "1,041", "since Monday; 18 came back on 2+ days"]];
 
-  it("Today: that day's people, and right now's totals", async () => {
+  it("Today: that day's people and paws, and the totals", async () => {
     change = few;
     const { picked, now } = parts(await html("1"));
-    expect(tiles(picked)).toEqual([["New people", "15", "12 guests, 3 with email"], ["Active people", "7", "checked in that day"], ["Paws earned", "30", "9 spent on pets"]]);
+    expect(tiles(picked)).toEqual([["New people", "15", "12 guests, 3 with email"], ["Active people", "7", "checked in that day"], ["Paws earned", "30", "3 given, 9 spent"]]);
     expect(tiles(now)).toEqual(NOW_TILES);
   });
 
@@ -123,7 +140,7 @@ describe("the tiles", () => {
       return { ...f, activity: { ...f.activity, active_per_day: f.activity.active_per_day.map((x, i) => ({ ...x, n: [7, 8, 11][i] ?? 0 })) } };
     };
     const { picked, now } = parts(await html("3"));
-    expect(tiles(picked)).toEqual([["New people", "45", "36 guests, 9 with email"], ["Active people per day", "9", "on average"], ["Paws earned", "90", "27 spent on pets"]]);
+    expect(tiles(picked)).toEqual([["New people", "45", "36 guests, 9 with email"], ["Active people per day", "9", "on average"], ["Paws earned", "90", "9 given, 27 spent"]]);
     expect(tiles(now)).toEqual(NOW_TILES);
   });
 
@@ -154,7 +171,7 @@ describe("a card with nothing to draw", () => {
     people: { ...d.people, new_per_day: d.people.new_per_day.map((x) => ({ ...x, guest: 0, email: 0 })) },
     activity: { active_per_day: d.activity.active_per_day.map((x) => ({ ...x, n: 0 })), per_week: d.activity.per_week.map((x) => ({ ...x, active: 0, returning: 0 })) },
     pets: { owned: [], per_pet: d.pets.per_pet.map((x) => ({ ...x, wanted: 0, plus_started: 0 })) },
-    paws: { ...d.paws, per_day: d.paws.per_day.map((x) => ({ ...x, earned: 0, spent: 0 })) },
+    paws: { ...d.paws, per_day: d.paws.per_day.map((x) => ({ ...x, earned: 0, spent: 0, gifted: 0 })) },
     installs: { funnel: { first_open: 0, checkin_done: 0, checkin_skip: 0, consent_shown: 0, consent_continue: 0, account_ok: 0 }, versions: [] },
   });
 
@@ -168,7 +185,7 @@ describe("a card with nothing to draw", () => {
     expect(picked.split(`>${words}</p>`).length - 1).toBe(cards);
     expect(charts(picked)).toHaveLength(0);
     expect(picked).not.toContain("<details");
-    // Right now, the two lists of pets are empty; the plans, the stores, the paws and the countries aren't.
+    // In the totals, the two lists of pets are empty; the plans, the stores, the paws and the countries aren't.
     expect(now.split(">Nothing so far.</p>").length - 1).toBe(2);
     expect(charts(now)).toHaveLength(4);
   });
@@ -189,7 +206,7 @@ describe("the dashboard's ranges", () => {
     // A line of one point is a path with only its M, which draws nothing.
     expect(out).not.toMatch(/ d="M[^A-Za-z"]*"/);
     expect(circles(out)).toBe(0);
-    for (const row of ["Guest", "With email", "Checked in", "Earned", "Spent", "0 paws", "7–10", "14 or more"]) expect(out).toContain(`data-tip="${row}: `);
+    for (const row of ["Guest", "With email", "Checked in", "Earned", "Given", "Spent", "0 paws", "7–10", "14 or more"]) expect(out).toContain(`data-tip="${row}: `);
     expect(out).not.toMatch(/\b1 days/);
     expect(chosen(out)).toEqual(["Today", "All platforms"]);
   });
@@ -209,8 +226,8 @@ describe("the dashboard's ranges", () => {
 
   it("the last 3 days: the charts stay, with a dot on each day", async () => {
     const out = await html("3");
-    // Active people (3) and paws earned and spent (3 + 3).
-    expect(circles(out)).toBe(9);
+    // Active people (3) and paws earned, given and spent (3 each).
+    expect(circles(out)).toBe(12);
     expect(chosen(out)).toEqual(["Last 3 days", "All platforms"]);
   });
 
@@ -240,8 +257,8 @@ const card = (out: string, title: string) => {
 const text = (part: string) => part.match(/<\/h3><p[^>]*>([^<]*)<\/p>/)?.[1];
 const tips = (part: string) => [...part.matchAll(/data-tip="([^"]*)"/g)].map((m) => m[1]);
 
-// Everything above is the page before the database step. This is the page after it: the answer has a clock (UTC+9 in the
-// made-up one) and the numbers that came with it.
+// Everything above is the page before the clock. This is the page with it (UTC+9 in the made-up answer), the numbers that
+// came with it, and the four keys that came after it.
 describe("with the owner's day", () => {
   beforeEach(() => {
     ownerDay = true;
@@ -252,8 +269,8 @@ describe("with the owner's day", () => {
     remembered.offset = 0;
   });
 
-  const oneDay = (day: string) => [`New people ${day}`, `Where new people are (${day})`, `Active people ${day}`, `Starter pet picks (${day})`, `Pets people got with paws (${day})`, `Paws earned and spent ${day}`, `Pets people want (${day})`, `Plus started from a pet (${day})`, `First-run steps (${day})`, `App versions in use (${day})`];
-  const moreDays = (n: number) => ["New people per day", `Where new people are (last ${n} days)`, "Active people per day", `Starter pet picks (last ${n} days)`, `Pets people got with paws (last ${n} days)`, "Paws earned and spent per day", `Pets people want (last ${n} days)`, `Plus started from a pet (last ${n} days)`, `First-run steps (last ${n} days)`, `App versions in use (last ${n} days)`];
+  const oneDay = (day: string) => [`New people ${day}`, `Where new people are (${day})`, `Active people ${day}`, `Where active people are (${day})`, `Starter pet picks (${day})`, `Pets people got with paws (${day})`, `Pets in use (${day})`, `Pets people want (${day})`, `Paws earned, given and spent ${day}`, `Paws active people hold (${day})`, `Free trials started (${day}), by plan`, `Free trials started (${day}), by store`, `Plus started from a pet (${day})`, `First-run steps (${day})`, `App versions in use (${day})`];
+  const moreDays = (n: number) => ["New people per day", `Where new people are (last ${n} days)`, "Active people per day", `Where active people are (last ${n} days)`, `Starter pet picks (last ${n} days)`, `Pets people got with paws (last ${n} days)`, `Pets in use per day (last ${n} days)`, `Pets people want (last ${n} days)`, "Paws earned, given and spent per day", `Paws active people hold (last ${n} days)`, `Free trials started (last ${n} days), by plan`, `Free trials started (last ${n} days), by store`, `Plus started from a pet (last ${n} days)`, `First-run steps (last ${n} days)`, `App versions in use (last ${n} days)`];
 
   it.each([
     ["1", "Active people", oneDay("today")],
@@ -262,8 +279,12 @@ describe("with the owner's day", () => {
     ["7", "Active people per day", [...moreDays(7), WEEKLY]],
     ["30", "Active people per day", [...moreDays(30), WEEKLY]],
     ["90", "Active people per day", [...moreDays(90), WEEKLY]],
-  ])("days=%s: three cards and a tile more, in their places, and right now as it was", async (days, people, cards) => {
-    const { picked, now } = parts(await html(days));
+  ])("days=%s: every card and tile in its place, each with its chart and table, and the totals as they were", async (days, people, cards) => {
+    const out = await html(days);
+    const { picked, now } = parts(out);
+    expect(out).not.toMatch(/<details[^>]* open/);
+    expect(charts(picked)).toHaveLength(cards.length);
+    expect(picked.split("<summary>Table view</summary>")).toHaveLength(cards.length + 1);
     expect(titles(picked)).toEqual(cards);
     expect(tiles(picked).map((t) => t[0])).toEqual(["New people", people, "Paws earned", "Free trials started"]);
     expect(titles(now)).toEqual(NOW);
@@ -321,16 +342,20 @@ describe("with the owner's day", () => {
     const words = async () => {
       const { picked } = parts(await html("1"));
       const active = card(picked, "Active people today");
-      return [text(card(picked, "New people today")), text(active), active.match(/Source: <code>([^<]*)<\/code>/)?.[1], text(card(picked, "Paws earned and spent today"))];
+      return [text(card(picked, "New people today")), text(active), active.match(/Source: <code>([^<]*)<\/code>/)?.[1], text(card(picked, "Paws earned, given and spent today"))];
     };
-    expect(await words()).toEqual(["People who still have an account, by the day they joined.", `People who saved a new check-in that day. ${LEFT_OUT}`, "check_ins.created_at", "Paws started on 23 Dec 2026."]);
+    const PAWS = "Given = paws from us: 3 for each new account&#x27;s first pet, and once 3 for each older account. Paws started on 23 Dec 2026.";
+    expect(await words()).toEqual(["People who still have an account, by the day they joined.", `People who saved a new check-in that day. ${LEFT_OUT}`, "check_ins.created_at", PAWS]);
     ownerDay = false;
-    expect(await words()).toEqual(["People who still have an account, by the day they joined (UTC).", `People with a check-in on that day (their own calendar day). ${LEFT_OUT}`, "check_ins.local_date", "Paws started on 23 Dec 2026. Days are UTC."]);
+    expect(await words()).toEqual(["People who still have an account, by the day they joined (UTC).", `People with a check-in on that day (their own calendar day). ${LEFT_OUT}`, "check_ins.local_date", `${PAWS} Days are UTC.`]);
   });
 
   const NEW = (when: string) => [`Where new people are (${when})`, `Starter pet picks (${when})`, `Pets people got with paws (${when})`];
   // Some of the new numbers, the rest as they are.
   const numbers = (people: Partial<Dashboard["people"]>, got: Dashboard["pets"]["got"] = []) => (d: Dashboard): Dashboard => ({ ...d, people: { ...d.people, ...people }, pets: { ...d.pets, got } });
+  // The answer's list of all accounts with only these rows in it, and the one for the countries under the floor.
+  const naming = (rows: string[], floor = 5) => (d: Dashboard): Dashboard => ({ ...d, countries: { countries: [...rows.map((country) => ({ country, n: 900 })), { country: "other", n: 4 }], floor } });
+  const SMALL = " Countries with fewer than 5 accounts in all are in Other countries.";
 
   it("the free trials, and what people got: starter picks and pets with paws each in their own card, the most first", async () => {
     change = numbers({ trials_started: 1234 }, [{ pet: "bo", how: "starter", n: 4 }, { pet: "mangotree", how: "paws", n: 5 }, { pet: "moon", how: "paws", n: 12 }, { pet: "moon", how: "starter", n: 9 }]);
@@ -348,29 +373,47 @@ describe("with the owner's day", () => {
     const TEN = ["Brazil: 100", "United States: 95", "Indonesia: 90", "Vietnam: 85", "Germany: 80", "India: 75", "Mexico: 70", "France: 65", "Spain: 60", "Japan: 55"];
     // The first `count` of them, the biggest with 100 people and each next one with 5 fewer.
     const countries = (count: number) => CODES.slice(0, count).map((country, i) => ({ country, n: 100 - 5 * i }));
-    const drawn = async (new_countries: { country: string; n: number }[]) => {
-      change = numbers({ new_countries });
+    const drawn = async (new_countries: { country: string; n: number }[], named = [...CODES, "not set"]) => {
+      change = (d) => naming(named)(numbers({ new_countries })(d));
       return card(parts(await html("7")).picked, "Where new people are (last 7 days)");
     };
 
-    it("seventeen countries: the ten biggest, and the other 7 together", async () => {
+    it("seventeen countries: the ten biggest, and the others together", async () => {
       const part = await drawn(countries(17));
-      expect(text(part)).toBe("New people by the country in their account.");
-      expect(tips(part)).toEqual([...TEN, "Other 7 countries: 245"]);
+      expect(text(part)).toBe(`New people by the country in their account.${SMALL}`);
+      expect(tips(part)).toEqual([...TEN, "Other countries: 245"]);
     });
 
-    it("eleven: all of them, as one other would take the same room", async () => {
-      expect(tips(await drawn(countries(11)))).toEqual([...TEN, "United Kingdom: 50"]);
+    it("eleven: the last one is in that row too, and with ten there's no such row", async () => {
+      expect(tips(await drawn(countries(11)))).toEqual([...TEN, "Other countries: 50"]);
+      expect(tips(await drawn(countries(10)))).toEqual(TEN);
     });
 
-    it("not set is no country: it's after them, and not one of the ten or the others", async () => {
-      expect(tips(await drawn([{ country: "not set", n: 300 }, ...countries(17)]))).toEqual([...TEN, "Other 7 countries: 245", "Not set: 300"]);
-      expect(tips(await drawn([...countries(2), { country: "not set", n: 1 }]))).toEqual([...TEN.slice(0, 2), "Not set: 1"]);
+    it("not set is no country: it's after them, and not one of the ten or the others, in the list of all accounts or not", async () => {
+      expect(tips(await drawn([{ country: "not set", n: 300 }, ...countries(17)]))).toEqual([...TEN, "Other countries: 245", "Not set: 300"]);
+      expect(tips(await drawn([...countries(2), { country: "not set", n: 1 }], CODES))).toEqual([...TEN.slice(0, 2), "Not set: 1"]);
     });
 
     it("a code that isn't one is shown as it is, and the page still draws", async () => {
       // 419 is one: a phone set to the Spanish of Latin America can have it.
-      expect(tips(await drawn([{ country: "BR", n: 3 }, { country: "419", n: 2 }, { country: "Zz9", n: 1 }]))).toEqual(["Brazil: 3", "Latin America: 2", "Zz9: 1"]);
+      expect(tips(await drawn([{ country: "BR", n: 3 }, { country: "419", n: 2 }, { country: "Zz9", n: 1 }], ["BR", "419", "Zz9"]))).toEqual(["Brazil: 3", "Latin America: 2", "Zz9: 1"]);
+    });
+
+    it("few accounts in all: in Other countries on both cards, and nowhere on the page by name or code, whatever its number", async () => {
+      // Brazil and Vietnam have enough accounts; the United States (95) and Indonesia (90) don't.
+      const people = [...countries(4), { country: "not set", n: 7 }];
+      change = (d) => naming(["BR", "VN"], 8)({ ...d, people: { ...d.people, new_countries: people }, activity: { ...d.activity, active_countries: people } });
+      for (const [days, when] of [["1", "today"], ["7", "last 7 days"]] as const) {
+        const out = await html(days);
+        for (const title of [`Where new people are (${when})`, `Where active people are (${when})`]) {
+          const part = card(out, title);
+          expect(tips(part), title).toEqual(["Brazil: 100", "Vietnam: 85", "Other countries: 185", "Not set: 7"]);
+          expect([...part.matchAll(/<tr><td>([^<]*)<\/td><td[^>]*>([^<]*)<\/td><\/tr>/g)].map((m) => `${m[1]}: ${m[2]}`), title).toEqual(tips(part));
+          expect(text(part)?.endsWith(" Countries with fewer than 8 accounts in all are in Other countries."), title).toBe(true);
+        }
+        expect(out, days).toContain("Vietnam");
+        expect(out, days).not.toMatch(/United States|Indonesia|\b(?:US|ID)\b/);
+      }
     });
   });
 
@@ -388,35 +431,175 @@ describe("with the owner's day", () => {
     expect(tiles(picked)[3]).toEqual(["Free trials started", "0", "each person&#x27;s first"]);
   });
 
-  it("with a platform picked, the three cards say they show all of them", async () => {
+  // The five cards of the four keys that came after the clock, as they're called for one day and for more.
+  const LATER = (when: string) => [`Where active people are (${when})`, `Pets in use${when.startsWith("last") ? " per day" : ""} (${when})`, `Paws active people hold (${when})`, `Free trials started (${when}), by plan`, `Free trials started (${when}), by store`];
+
+  it("with a platform picked, the new cards say they show all of them", async () => {
     const { picked } = parts(await html("1", "ios"));
-    for (const title of NEW("today")) expect(text(card(picked, title)), title).toMatch(/ Shows all platforms: this card ignores the platform filter\.$/);
+    for (const title of [...NEW("today"), ...LATER("today")]) {
+      const end = title.startsWith("Where ") ? SMALL : "";
+      expect(text(card(picked, title))?.endsWith(` Shows all platforms: this card ignores the platform filter.${end}`), title).toBe(true);
+    }
   });
 
-  it("each new number is among the days picked only, and no total is there", async () => {
+  it("each new number is among the days picked only, and no total is there, for every range", async () => {
     // Each new number is 88,0.. and each total 99,0..
     let a = 0, b = 0;
     change = (d) => ({
       ...d,
-      people: { ...d.people, accounts: { guest: ++b, email: ++b }, new_countries: [{ country: "BR", n: ++a }, { country: "not set", n: ++a }], trials_started: ++a },
+      people: { ...d.people, accounts: { guest: ++b, email: ++b }, new_countries: [{ country: "BR", n: ++a }, { country: "not set", n: ++a }], trials_started: ++a, trials: { by_plan: { yearly: ++a, monthly: ++a, other: ++a }, by_store: { play: ++a, apple: ++a, stripe: ++a } } },
+      activity: { ...d.activity, active_countries: [{ country: "BR", n: ++a }, { country: "not set", n: ++a }] },
       plus: { plus_now: ++b, trialing: ++b, pending_cancel: ++b, by_plan: { yearly: ++b, monthly: ++b, other: ++b }, by_store: { play: ++b, apple: ++b, stripe: ++b }, in_store_grace: ++b, web_past_due: ++b },
-      pets: { ...d.pets, owned: d.pets.owned.map((x) => ({ ...x, n: ++b })), got: [{ pet: "bo", how: "starter", n: ++a }, { pet: "moon", how: "paws", n: ++a }] },
-      paws: { ...d.paws, balances: { "0": ++b, "1-3": ++b, "4-6": ++b, "7-10": ++b, "11-13": ++b, "14+": ++b } },
+      // As many a day as the others: more days show the average.
+      pets: { ...d.pets, owned: d.pets.owned.map((x) => ({ ...x, n: ++b })), got: [{ pet: "bo", how: "starter", n: ++a }, { pet: "moon", how: "paws", n: ++a }], in_use: [{ pet: "bo", n: ++a * d.activity.active_per_day.length }] },
+      // Few paws a day, or 90 days of them could be 99,0.. too.
+      paws: { per_day: d.paws.per_day.map((x) => ({ ...x, earned: 3, spent: 2, gifted: 1 })), balances: { "0": ++b, "1-3": ++b, "4-6": ++b, "7-10": ++b, "11-13": ++b, "14+": ++b }, held: { "0": ++a, "1-3": ++a, "4-6": ++a, "7-10": ++a, "11-13": ++a, "14+": ++a } },
       countries: { ...d.countries, countries: d.countries.countries.map((x) => ({ ...x, n: ++b })) },
     });
-    for (const days of ["1", "yesterday", "3", "7", "30"]) {
+    for (const days of ["1", "yesterday", "3", "7", "30", "90"]) {
       a = 88_000;
       b = 99_000;
       const { picked, now } = parts(await html(days));
-      for (const n of ["88,001", "88,002", "88,003", "88,004", "88,005"]) expect(picked, days).toContain(n);
+      expect(a, days).toBe(88_020);
+      for (let n = 88_001; n <= 88_020; n++) expect(picked, `${days} ${n}`).toContain(n.toLocaleString("en-US"));
       expect(picked, days).not.toContain("99,0");
       expect(now, days).toContain("99,0");
       expect(now, days).not.toContain("88,0");
     }
   });
 
-  describe("the four cards of the app's own counters", () => {
-    const FOUR = (when: string) => [`Pets people want (${when})`, `Plus started from a pet (${when})`, `First-run steps (${when})`, `App versions in use (${when})`];
+  describe("the four keys that came after the clock", () => {
+    const STEP: Record<string, { without: (d: Dashboard) => Dashboard; cards: (when: string) => string[] }> = {
+      trials: { without: (d) => ({ ...d, people: { ...d.people, trials: undefined } }), cards: (when) => LATER(when).slice(3) },
+      active_countries: { without: (d) => ({ ...d, activity: { ...d.activity, active_countries: undefined } }), cards: (when) => LATER(when).slice(0, 1) },
+      in_use: { without: (d) => ({ ...d, pets: { ...d.pets, in_use: undefined } }), cards: (when) => LATER(when).slice(1, 2) },
+      held: { without: (d) => ({ ...d, paws: { ...d.paws, held: undefined } }), cards: (when) => LATER(when).slice(2, 3) },
+    };
+
+    it.each(Object.keys(STEP))("without %s its card isn't there, and every other one is", async (key) => {
+      const { without, cards } = STEP[key]!;
+      change = without;
+      for (const [days, when] of [["1", "today"], ["7", "last 7 days"]] as const) {
+        const all = days === "1" ? oneDay(when) : [...moreDays(7), WEEKLY];
+        const { picked, now } = parts(await html(days));
+        expect(titles(picked), days).toEqual(all.filter((title) => !cards(when).includes(title)));
+        expect(tiles(picked)[3]?.[0], days).toBe("Free trials started");
+        expect(titles(now), days).toEqual(NOW);
+        expect(picked, days).not.toMatch(/undefined|NaN/);
+      }
+    });
+
+    it("without all four, the page of the clock's own step: its cards, and no word about what's missing", async () => {
+      change = (d) => Object.values(STEP).reduce((x, { without }) => without(x), d);
+      const { picked } = parts(await html("1"));
+      expect(titles(picked)).toEqual(oneDay("today").filter((title) => !LATER("today").includes(title)));
+      expect(charts(picked)).toHaveLength(10);
+      expect(picked).not.toContain(">Nothing");
+    });
+
+    // The four of them, and a clock that began long ago: no note about earlier days.
+    const allFour = (in_use: { pet: string; n: number }[]) => (d: Dashboard): Dashboard => ({
+      ...d,
+      people: { ...d.people, clock: { offset_min: 540, from: "2026-01-01" }, trials: { by_plan: { yearly: 3, monthly: 2, other: 1 }, by_store: { play: 4, apple: 2, stripe: 0 } } },
+      activity: { ...d.activity, active_countries: [{ country: "not set", n: 30 }, { country: "BR", n: 9 }, { country: "US", n: 1002 }] },
+      pets: { ...d.pets, in_use },
+      paws: { ...d.paws, held: { "0": 7, "1-3": 6, "4-6": 5, "7-10": 4, "11-13": 3, "14+": 2 } },
+    });
+
+    it.each([
+      ["1", "today", "The pet on screen in each active install. Installs, not people.", "People who saved a check-in, by the paws they have now.", ["Tsuki: 1,400", "Bo: 21"]],
+      ["yesterday", "yesterday", "The pet on screen in each active install. Installs, not people.", "People who saved a check-in, by the paws they had at the end of it.", ["Tsuki: 1,400", "Bo: 21"]],
+      ["7", "last 7 days", "The pet on screen in each active install, per day on average. Installs, not people.", "People who saved a check-in, by the paws they had at the end of it.", ["Tsuki: 200.0", "Bo: 3.0"]],
+    ])("days=%s: the words and the rows of each of their cards", async (days, when, inUse, held, pets) => {
+      change = allFour([{ pet: "bo", n: 21 }, { pet: "moon", n: 1400 }]);
+      const { picked } = parts(await html(days));
+      expect(LATER(when).map((title) => [text(card(picked, title)), tips(card(picked, title))])).toEqual([
+        [`People who saved a check-in, by the country in their account.${SMALL}`, ["United States: 1,002", "Brazil: 9", "Not set: 30"]],
+        [inUse, pets],
+        [held, ["0 paws: 7", "1–3: 6", "4–6: 5", "7–10: 4", "11–13: 3", "14 or more: 2"]],
+        ["Each person&#x27;s first free week, by the plan they are on now. Plus bought without a free week isn&#x27;t in it: we don&#x27;t store when it began.", ["Yearly: 3", "Monthly: 2", "Web (plan not known): 1"]],
+        ["The same free weeks, by where they were started.", ["Google Play: 4", "App Store: 2", "Web: 0"]],
+      ]);
+      const source = (part: string) => part.match(/>Source: ([\s\S]*?)<\/div>/)?.[1]?.replace(/<\/?code>/g, "");
+      expect(LATER(when).slice(0, 2).map((title) => source(card(picked, title)))).toEqual(["check_ins.created_at, profiles.country.", "pet_daily event active, per pet."]);
+    });
+
+    it("the ten biggest countries of active people, the rest and a small one in one row, and not set after them", async () => {
+      const codes = ["BR", "US", "ID", "VN", "DE", "IN", "MX", "FR", "ES", "JP", "GB", "PH"];
+      change = (d) => naming(codes)({ ...d, activity: { ...d.activity, active_countries: [{ country: "not set", n: 500 }, { country: "KE", n: 200 }, ...codes.map((country, i) => ({ country, n: 100 - i }))] } });
+      const rows = tips(card(parts(await html("7")).picked, "Where active people are (last 7 days)"));
+      expect(rows).toHaveLength(12);
+      expect([rows[0], ...rows.slice(9)]).toEqual(["Brazil: 100", "Japan: 91", "Other countries: 379", "Not set: 500"]);
+    });
+
+    it("more days of pets: seven, and the others added up before they're divided; one decimal in the chart and the table", async () => {
+      const SUMS: [string, number][] = [["bo", 70], ["moon", 63], ["kuma", 50], ["mochi", 40], ["fen", 30], ["chick", 21], ["hen", 15], ["sage", 8], ["pip", 3]];
+      change = allFour(SUMS.map(([pet, n]) => ({ pet, n })));
+      const part = card(parts(await html("7")).picked, "Pets in use per day (last 7 days)");
+      // 8 and 3 are 11 of 7 days: 1.6. Each by itself they'd be 1.1 and 0.4.
+      expect(tips(part)).toEqual(["Bo: 10.0", "Tsuki: 9.0", "Kuma: 7.1", "Mochi: 5.7", "Fen: 4.3", "Kiki: 3.0", "Rosie: 2.1", "Other 2 pets: 1.6"]);
+      expect([...part.matchAll(/<tr><td>([^<]*)<\/td><td[^>]*>([^<]*)<\/td><\/tr>/g)].map((m) => `${m[1]}: ${m[2]}`)).toEqual(tips(part));
+      expect(part).toContain("<th>Pet</th><th>Installs per day</th>");
+      // The bars go by the sums: the first is as wide as they get, 370, and the second 9/10 of it.
+      expect([...part.matchAll(/<path d="M130,[0-9.]+H([0-9.]+)/g)].slice(0, 2).map((m) => Math.round(Number(m[1])))).toEqual([496, 459]);
+    });
+
+    it("a pet on hardly any screen says so: less than 0.1 a day isn't 0.0", async () => {
+      change = allFour([{ pet: "bo", n: 45 }, { pet: "moon", n: 2 }, { pet: "kuma", n: 1 }]);
+      expect(tips(card(parts(await html("30")).picked, "Pets in use per day (last 30 days)"))).toEqual(["Bo: 1.5", "Tsuki: 0.1", "Kuma: &lt;0.1"]);
+    });
+
+    it.each([
+      ["1", "today", "Nothing so far today."],
+      ["yesterday", "yesterday", "Nothing yesterday."],
+      ["7", "last 7 days", "Nothing in the last 7 days."],
+    ])("days=%s: nobody active and no trial: their cards say so, with no chart or table", async (days, when, nothing) => {
+      change = (d) => ({
+        ...d,
+        people: { ...d.people, trials: { by_plan: { yearly: 0, monthly: 0, other: 0 }, by_store: { play: 0, apple: 0, stripe: 0 } } },
+        activity: { ...d.activity, active_countries: [] },
+        pets: { ...d.pets, in_use: [] },
+        paws: { ...d.paws, held: { "0": 0, "1-3": 0, "4-6": 0, "7-10": 0, "11-13": 0, "14+": 0 } },
+      });
+      const { picked } = parts(await html(days));
+      for (const title of LATER(when)) {
+        expect(card(picked, title), title).toContain(`>${nothing}</p>`);
+        expect(charts(card(picked, title)), title).toHaveLength(0);
+        expect(card(picked, title), title).not.toContain("<details");
+      }
+    });
+  });
+
+  describe("paws earned, given and spent", () => {
+    const paws = (earned: number, gifted: number, spent: number) => (d: Dashboard): Dashboard => ({ ...d, paws: { ...d.paws, per_day: d.paws.per_day.map((x) => ({ ...x, earned, gifted, spent })) } });
+
+    it("one day: a bar each, in its own colour", async () => {
+      change = paws(30, 3, 9);
+      const part = card(await html("1"), "Paws earned, given and spent today");
+      expect(tips(part)).toEqual(["Earned: 30", "Given: 3", "Spent: 9"]);
+      expect([...part.matchAll(/fill="var\((--s[0-9])\)"/g)].map((m) => m[1])).toEqual(["--s1", "--s3", "--s2"]);
+      expect(part).toContain("<th>Day</th><th>Earned</th><th>Given</th><th>Spent</th>");
+    });
+
+    it("more days: a line each, in the same colours, which the legend names", async () => {
+      change = paws(30, 3, 9);
+      const part = card(await html("3"), "Paws earned, given and spent per day");
+      expect(tips(part)).toEqual(["12-23", "12-24", "12-25"].map((day) => `${day}: Earned 30 · Given 3 · Spent 9`));
+      expect([...part.matchAll(/stroke="var\((--s[0-9])\)"/g)].map((m) => m[1])).toEqual(["--s1", "--s3", "--s2"]);
+      expect([...part.matchAll(/<i style="background:var\((--s[0-9])\)"><\/i>([^<]*)</g)].map((m) => m.slice(1))).toEqual([["--s1", "Earned"], ["--s3", "Given"], ["--s2", "Spent"]]);
+      expect([...part.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].slice(0, 4).map((m) => m[1])).toEqual(["2026-12-23", "30", "3", "9"]);
+    });
+
+    it("only given ones: that's something, so the card isn't empty", async () => {
+      change = paws(0, 3, 0);
+      const part = card(await html("1"), "Paws earned, given and spent today");
+      expect(part).not.toContain("Nothing so far today.");
+      expect(tips(part)).toEqual(["Earned: 0", "Given: 3", "Spent: 0"]);
+    });
+  });
+
+  describe("the five cards of the app's own counters", () => {
+    const FIVE = (when: string) => [`Pets people want (${when})`, `Plus started from a pet (${when})`, `First-run steps (${when})`, `App versions in use (${when})`, ...LATER(when).slice(1, 2)];
     const clock = (from: Clock["from"], offset_min = 540) => (d: Dashboard): Dashboard => ({ ...d, people: { ...d.people, clock: { offset_min, from } } });
     const count = (out: string) => out.split("Follows your midnight").length - 1;
 
@@ -430,8 +613,8 @@ describe("with the owner's day", () => {
       change = clock(from);
       const out = await html(days);
       const note = ` Follows your midnight from ${date} on. Earlier days ran from 09:00 to 09:00.`;
-      for (const title of FOUR(when)) expect(text(card(out, title))?.endsWith(note), title).toBe(true);
-      expect(count(out)).toBe(4);
+      for (const title of FIVE(when)) expect(text(card(out, title))?.endsWith(note), title).toBe(true);
+      expect(count(out)).toBe(5);
     });
 
     it("no note from the clock's first day on, nor for UTC days, nor for a first day that is no date", async () => {
@@ -452,8 +635,8 @@ describe("with the owner's day", () => {
     it("the note is after what they say of the platform", async () => {
       change = clock("2026-12-20");
       const out = await html("7", "ios");
-      const [want, , steps] = FOUR("last 7 days").map((title) => text(card(out, title)));
-      expect(want).toContain(" Shows all platforms: this card ignores the platform filter. Follows your midnight from 20 Dec on.");
+      const [want, , steps, , inUse] = FIVE("last 7 days").map((title) => text(card(out, title)));
+      for (const all of [want, inUse]) expect(all).toContain(" Shows all platforms: this card ignores the platform filter. Follows your midnight from 20 Dec on.");
       expect(steps).toContain(" iPhone only. Follows your midnight from 20 Dec on.");
     });
   });

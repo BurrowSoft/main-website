@@ -228,6 +228,47 @@ describe("the contract helpers", () => {
     for (const bad of [{ got: null }, { got: {} }, { got: [{ pet: "bo", how: "legacy", n: 1 }] }, { got: [{ pet: "bo", how: "paws" }] }, { got: [{ how: "paws", n: 1 }] }]) expect(pets(bad), JSON.stringify(bad)).toBe(false);
   });
 
+  it("the four keys that came after it: each can be missing by itself, but is of the right type when it's there", () => {
+    const f = dashboardFixture(REQ);
+    const by_plan = { yearly: 1, monthly: 2, other: 3 }, by_store = { play: 1, apple: 2, stripe: 3 };
+    const held = { "0": 1, "1-3": 2, "4-6": 3, "7-10": 4, "11-13": 5, "14+": 6 };
+    const KEYS: ["people" | "activity" | "pets" | "paws", string, unknown[], unknown[]][] = [
+      ["people", "trials", [{ by_plan, by_store }],
+        [null, 3, [], {}, { by_plan }, { by_store }, { by_plan: { yearly: 1, monthly: 2 }, by_store }, { by_plan: { ...by_plan, other: "3" }, by_store }, { by_plan, by_store: { play: 1, apple: 2 } }, { by_plan, by_store: { ...by_store, stripe: null } }]],
+      ["activity", "active_countries", [[], [{ country: "not set", n: 1 }]], [null, {}, 3, [{ country: "BR" }], [{ country: 1, n: 1 }], [{ country: "BR", n: "1" }]]],
+      ["pets", "in_use", [[], [{ pet: "bo", n: 1 }]], [null, {}, 3, [{ pet: "bo" }], [{ n: 1 }], [{ pet: "bo", n: "1" }]]],
+      // The six groups only: the four older ones were never in it.
+      ["paws", "held", [held], [null, [], {}, { ...held, "14+": "6" }, { ...held, "50+": 1 }, { "0": 1, "1-3": 2 }, { "0": 1, "1-9": 2, "10-49": 3, "50+": 4 }]],
+    ];
+    for (const [section, key, good, bad] of KEYS) {
+      const ok = (value: unknown) => isDashboard({ ...f, [section]: { ...f[section], [key]: value } });
+      expect(Object.keys(f[section]), key).toContain(key);
+      for (const value of [undefined, ...good]) expect(ok(value), `${key} ${JSON.stringify(value)}`).toBe(true);
+      for (const value of bad) expect(ok(value), `${key} ${JSON.stringify(value)}`).toBe(false);
+    }
+  });
+
+  it("the made-up numbers add up as the real ones do, for each platform and range", () => {
+    const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+    for (const days of ["1", "yesterday", "3", "7", "30", "90"]) {
+      for (const p of [null, "android", "ios"] as const) {
+        const { people, activity, pets, paws } = dashboardFixture(dashRequest(rangeOf(days, new Date("2026-12-25T00:00:00Z")), p));
+        const at = `${days} ${p}`;
+        // The free trials, by plan and by store.
+        expect(people.trials_started, at).toBeGreaterThan(0);
+        expect(sum(Object.values(people.trials!.by_plan)), at).toBe(people.trials_started);
+        expect(sum(Object.values(people.trials!.by_store)), at).toBe(people.trials_started);
+        // The people active in the range, by country and by their paws: on one day that day's, on more no fewer than on its
+        // busiest one and no more than all its days together.
+        const active = sum(activity.active_countries!.map((c) => c.n)), perDay = activity.active_per_day.map((x) => x.n);
+        expect(sum(Object.values(paws.held!)), at).toBe(active);
+        expect(active, at).toBeGreaterThanOrEqual(Math.max(...perDay));
+        expect(active, at).toBeLessThanOrEqual(sum(perDay));
+        for (const n of [...Object.values(people.trials!.by_plan), ...Object.values(people.trials!.by_store), ...Object.values(paws.held!), ...pets.in_use!.map((x) => x.n)]) expect(n >= 0 && Number.isInteger(n), `${at} ${n}`).toBe(true);
+      }
+    }
+  });
+
   it("a wrong one makes the whole answer a bad one", async () => {
     const f = dashboardFixture(REQ);
     const { impl } = fakeFetch(200, { ...f, people: { ...f.people, trials_started: "3" } });
