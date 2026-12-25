@@ -4,10 +4,10 @@
 // admin-dashboard function (lib/admin/dashboard/client.ts); the browser gets only the rendered totals.
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin/auth";
-import { loadDashboard } from "@/lib/admin/dashboard/client";
-import { type Dashboard, type PerPetKey, type Platform, type Range, RANGES, dashRequest, platformOf, rangeOf } from "@/lib/admin/dashboard/contract";
+import { loadRange } from "@/lib/admin/dashboard/client";
+import { type Dashboard, type GotHow, type PerPetKey, type Platform, type Range, RANGES, offsetOf, platformOf } from "@/lib/admin/dashboard/contract";
 import { petName } from "@/lib/admin/dashboard/pets";
-import { balanceRows, rangeWords } from "@/lib/admin/dashboard/words";
+import { balanceRows, counterNote, rangeWords } from "@/lib/admin/dashboard/words";
 import { SignOutButton } from "../../suggestions/SignOutButton";
 import { Card, fmt, HBars, HStack, Lines, VStack } from "./charts";
 import { Since } from "./since";
@@ -25,9 +25,8 @@ const ERRORS: Record<string, string> = {
 export default async function DashboardPage({ searchParams }: { searchParams: Search }) {
   if (!(await isAdmin())) redirect("/admin/sign-in?next=dashboard");
   const q = await searchParams;
-  const range = rangeOf(q.days);
   const platform = platformOf(q.platform);
-  const result = await loadDashboard(dashRequest(range, platform));
+  const { range, result } = await loadRange(q.days, platform);
   if (!result.ok) {
     return (
       <div className={s.root}>
@@ -65,7 +64,8 @@ function Header({ range, platform, fixtures }: { range: Range; platform: Platfor
 const md = (iso: string) => iso.slice(5, 10);
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const regions = new Intl.DisplayNames(["en"], { type: "region" });
-const countryName = (c: string) => (c === "other" ? "Other" : c === "not set" ? "Not set" : regions.of(c) ?? c);
+// A code that isn't one shows as itself: regions.of throws on it, and a list with no floor has every account's in it.
+const countryName = (c: string) => (c === "other" ? "Other" : c === "not set" ? "Not set" : /^([a-z]{2}|[0-9]{3})$/i.test(c) ? regions.of(c) ?? c : c);
 
 // Top n by value, the rest folded into one "Other …" row.
 function topN(rows: [string, number][], n: number, otherLabel: (k: number) => string): [string, number][] {
@@ -79,6 +79,12 @@ function byPet(rows: { pet: string; n: number }[]): [string, number][] {
   const m = new Map<string, number>();
   rows.forEach((r) => m.set(r.pet, (m.get(r.pet) ?? 0) + r.n));
   return [...m].map(([k, v]) => [petName(k), v]);
+}
+
+// The ten biggest countries, and the rest in one row. "Not set" isn't a country: it has its own row, after them.
+function byCountry(all: { country: string; n: number }[]): [string, number][] {
+  const rows = (set: boolean) => all.filter((c) => (c.country !== "not set") === set).map((c): [string, number] => [countryName(c.country), c.n]);
+  return [...topN(rows(true), 10, (k) => `Other ${k} countries`), ...rows(false)];
 }
 
 // One per-pet counter as rows; only through PerPetKey, so a renamed counter fails the type check.
@@ -107,6 +113,14 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
   const spent = d.paws.per_day.map((x) => x.spent);
   const owned = topN(byPet(d.pets.owned), 7, (k) => `Other ${k} pets`);
   const starter = topN(byPet(d.pets.owned.filter((o) => o.how === "starter")), 6, (k) => `Other ${k} pets`);
+  // These came with the database's clock: without them in the answer, their tile and cards aren't there, and the words are
+  // those of UTC days.
+  const { clock, trials_started: trials } = d.people;
+  const newFrom = d.people.new_countries && byCountry(d.people.new_countries);
+  const got = (how: GotHow, n: number) => d.pets.got && topN(byPet(d.pets.got.filter((g) => g.how === how)), n, (k) => `Other ${k} pets`);
+  const picks = got("starter", 6);
+  const bought = got("paws", 7);
+  const note = counterNote(range.from, clock);
   const wanted = topN(perPet(d, "wanted"), 7, (k) => `Other ${k} pets`);
   const plusFromPet = topN(perPet(d, "plus_started"), 5, () => "Other");
   const f = d.installs.funnel;
@@ -138,16 +152,17 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
     <>
       <section className={s.part} aria-labelledby="days">
         <h2 id="days">{words.filter}</h2>
-        <Since from={range.from} to={range.to} days={range.days} />
+        <Since from={range.from} to={range.to} days={range.days} offset={clock && offsetOf(clock)} />
         <div className={s.tiles}>
           <Tile k="New people" v={fmt(sum(guests) + sum(emails))} dd={accounts(sum(guests), sum(emails))} />
           {oneDay ? <Tile k="Active people" v={fmt(sum(active))} dd="checked in that day" />
             : <Tile k="Active people per day" v={fmt(Math.round(sum(active) / Math.max(active.length, 1)))} dd="on average" />}
           <Tile k="Paws earned" v={fmt(sum(earned))} dd={`${fmt(sum(spent))} spent on pets`} />
+          {trials !== undefined && <Tile k="Free trials started" v={fmt(trials)} dd="each person's first" />}
         </div>
 
         <div className={s.grid}>
-          <Card title={oneDay ? `New people ${words.title}` : "New people per day"} sub={`People who still have an account, by the day they joined (UTC).${ignores}`}
+          <Card title={oneDay ? `New people ${words.title}` : "New people per day"} sub={`People who still have an account, by the day they joined${clock ? "" : " (UTC)"}.${ignores}`}
                 src={<><code>auth.users.created_at</code>, split by <code>is_anonymous</code>.</>}
                 legend={oneDay ? undefined : [["Guest (no email)", "--s1"], ["With email", "--s2"]]}
                 empty={nothing(...guests, ...emails)}
@@ -156,15 +171,42 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
               : <VStack cats={days} series={[{ name: "Guest", color: "--s1", values: guests }, { name: "Email", color: "--s2", values: emails }]} every={every} />}
           </Card>
 
-          <Card title={oneDay ? `Active people ${words.title}` : "Active people per day"} sub={`People with a check-in on that day (their own calendar day). People who asked to be left out of come-back totals are not counted.${ignores}`}
-                src={<><code>check_ins.local_date</code>, distinct people per day; <code>comeback_left_out</code> excluded.</>}
+          {newFrom && (
+            <Card title={`Where new people are (${words.title})`} sub={`New people by the country in their account.${ignores}`}
+                  src={<><code>profiles.country</code>, by <code>auth.users.created_at</code>.</>}
+                  empty={nothing(...newFrom.map(([, n]) => n))}
+                  table={{ head: ["Country", "People"], rows: newFrom }}>
+              <HBars rows={newFrom} color="--s1" />
+            </Card>
+          )}
+
+          <Card title={oneDay ? `Active people ${words.title}` : "Active people per day"} sub={`${clock ? "People who saved a new check-in that day." : "People with a check-in on that day (their own calendar day)."} People who asked to be left out of come-back totals are not counted.${ignores}`}
+                src={<><code>{clock ? "check_ins.created_at" : "check_ins.local_date"}</code>, distinct people per day; <code>comeback_left_out</code> excluded.</>}
                 empty={nothing(...active)}
                 table={{ head: ["Day", "Active"], rows: d.activity.active_per_day.map((x) => [x.day, x.n]) }}>
             {oneDay ? <HBars rows={[["Checked in", sum(active)]]} />
               : <Lines cats={d.activity.active_per_day.map((x) => md(x.day))} series={[{ name: "Active", color: "--s1", values: active }]} labelEnds={false} every={every} />}
           </Card>
 
-          <Card title={oneDay ? `Paws earned and spent ${words.title}` : "Paws earned and spent per day"} sub={`Paws started on 23 Dec 2026. Days are UTC.${ignores}`}
+          {picks && (
+            <Card title={`Starter pet picks (${words.title})`} sub={`The first pet new people chose with their 3 starting paws.${ignores}`}
+                  src={<><code>owned_pets</code> where <code>how = &apos;starter&apos;</code>, by <code>got_at</code>.</>}
+                  empty={nothing(...picks.map(([, n]) => n))}
+                  table={{ head: ["Pet", "Picks"], rows: picks }}>
+              <HBars rows={picks} color="--s3" />
+            </Card>
+          )}
+
+          {bought && (
+            <Card title={`Pets people got with paws (${words.title})`} sub={`Starter picks have their own card.${ignores}`}
+                  src={<><code>owned_pets</code> where <code>how = &apos;paws&apos;</code>, by <code>got_at</code>.</>}
+                  empty={nothing(...bought.map(([, n]) => n))}
+                  table={{ head: ["Pet", "People"], rows: bought }}>
+              <HBars rows={bought} color="--s1" />
+            </Card>
+          )}
+
+          <Card title={oneDay ? `Paws earned and spent ${words.title}` : "Paws earned and spent per day"} sub={`Paws started on 23 Dec 2026.${clock ? "" : " Days are UTC."}${ignores}`}
                 src={<><code>paws_ledger.kind</code> (earn / spend), <code>amount</code>.</>}
                 legend={oneDay ? undefined : [["Earned", "--s1"], ["Spent", "--s2"]]}
                 empty={nothing(...earned, ...spent)}
@@ -173,28 +215,28 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
               : <Lines cats={d.paws.per_day.map((x) => md(x.day))} series={[{ name: "Earned", color: "--s1", values: earned }, { name: "Spent", color: "--s2", values: spent }]} every={every} />}
           </Card>
 
-          <Card title={`Pets people want (${words.title})`} sub={`Taps on a pet they couldn't afford yet (the "Not enough paws" pop-up). Counted from app 2.2.4 on. Installs, not people.${ignores}`}
+          <Card title={`Pets people want (${words.title})`} sub={`Taps on a pet they couldn't afford yet (the "Not enough paws" pop-up). Counted from app 2.2.4 on. Installs, not people.${ignores}${note}`}
                 src={<><code>pet_daily</code> event <code>locked</code>, per pet.</>}
                 empty={nothing(...wanted.map(([, n]) => n))}
                 table={{ head: ["Pet", "Taps"], rows: wanted }}>
             <HBars rows={wanted} color="--s2" />
           </Card>
 
-          <Card title={`Plus started from a pet (${words.title})`} sub={`Plus purchases started from the pet picker, by the pet on screen. Installs, not people.${ignores}`}
+          <Card title={`Plus started from a pet (${words.title})`} sub={`Plus purchases started from the pet picker, by the pet on screen. Installs, not people.${ignores}${note}`}
                 src={<><code>pet_daily</code> event <code>bought</code>, per pet.</>}
                 empty={nothing(...plusFromPet.map(([, n]) => n))}
                 table={{ head: ["Pet", "Purchases started"], rows: plusFromPet }}>
             <HBars rows={plusFromPet} color="--s4" />
           </Card>
 
-          <Card title={`First-run steps (${words.title})`} sub={`How many new installs reached each step, in the order the first run goes. First check-in counts Save and Skip (${fmt(f.checkin_skip)} skipped). The starter pet pick comes after the account (see Starter pet picks). Installs, not people. ${platformNote}`}
+          <Card title={`First-run steps (${words.title})`} sub={`How many new installs reached each step, in the order the first run goes. First check-in counts Save and Skip (${fmt(f.checkin_skip)} skipped). The starter pet pick comes after the account (see Starter pet picks). Installs, not people. ${platformNote}${note}`}
                 src={<><code>funnel_daily</code>: <code>first_open</code> → <code>checkin_done</code> (of which <code>checkin_skip</code>) → <code>consent_shown</code> → <code>consent_continue</code> → <code>account_ok</code>.</>}
                 empty={nothing(...funnel.map(([, n]) => n))}
                 table={{ head: ["Step", "Installs"], rows: funnel }}>
             <HBars rows={funnel} colors={["--o1", "--o2", "--o3", "--o4", "--o4"]} />
           </Card>
 
-          <Card title={`App versions in use (${words.title})`} sub={`Share of daily active installs on each version line. Installs, not people. ${platformNote}`}
+          <Card title={`App versions in use (${words.title})`} sub={`Share of daily active installs on each version line. Installs, not people. ${platformNote}${note}`}
                 src={<><code>pet_daily</code> event <code>active</code> by <code>platform</code>, <code>app_version</code>.</>}
                 legend={groups.map((g, i) => [g, verColors[i]] as [string, string])}
                 empty={nothing(...verRows.flatMap(([, v]) => v))}

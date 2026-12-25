@@ -1,7 +1,7 @@
 // The dashboard client, server to server, against a fake function; plus the contract check and the fixtures.
-import { describe, expect, it, vi } from "vitest";
-import { loadDashboard } from "./client";
-import { type DashRequest, dashRequest, isDashboard, platformOf, rangeOf } from "./contract";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadDashboard, loadRange, remembered } from "./client";
+import { type DashRequest, dashRequest, isDashboard, offsetOf, platformOf, rangeOf } from "./contract";
 import { dashboardFixture } from "./fixtures";
 
 const KEY = "k".repeat(40);
@@ -78,6 +78,122 @@ describe("the dashboard client", () => {
   });
 });
 
+// The function, answering each request for its own days. What it says of the clock, one answer after the other (the last
+// one from then on): its minutes east of UTC, "none" as before the database step, or "down" for no answer at all.
+function fakeFunction(...clocks: (number | "none" | "down")[]) {
+  const asked: DashRequest[] = [];
+  const fetchImpl = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+    const req = JSON.parse(String(init?.body)) as DashRequest;
+    const clock = clocks[Math.min(asked.length, clocks.length - 1)];
+    asked.push(req);
+    if (clock === "down") throw new TypeError("fetch failed");
+    const d = dashboardFixture(req, clock !== "none");
+    if (typeof clock === "number") d.people.clock = { offset_min: clock, from: "2026-12-20" };
+    return new Response(JSON.stringify(d), { status: 200, headers: { "content-type": "application/json" } });
+  }) as unknown as typeof fetch;
+  return { asked, deps: { env: ENV, fetchImpl } };
+}
+const day = (d: string): DashRequest => ({ from: d, to: d });
+
+describe("which days are asked for", () => {
+  beforeEach(() => {
+    remembered.offset = 0;
+    // 01:00 on 26 December at UTC+9, and still 25 December in UTC.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-25T16:00:00Z") });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    remembered.offset = 0;
+  });
+
+  it("an answer without a clock: UTC days, one request, also the next time", async () => {
+    const { asked, deps } = fakeFunction("none");
+    expect(await loadRange("1", null, deps)).toMatchObject({ range: { ...day("2026-12-25"), days: 1 }, result: { ok: true, fixtures: false } });
+    expect(asked).toEqual([day("2026-12-25")]);
+    await loadRange("yesterday", "ios", deps);
+    expect(asked.slice(1)).toEqual([{ ...day("2026-12-24"), platform: "ios" }]);
+  });
+
+  it("a clock the server didn't know: the right days are asked for once more, and theirs is the answer", async () => {
+    const { asked, deps } = fakeFunction(540);
+    const { range, result } = await loadRange("7", "ios", deps);
+    expect(asked).toEqual([{ from: "2026-12-19", to: "2026-12-25", platform: "ios" }, { from: "2026-12-20", to: "2026-12-26", platform: "ios" }]);
+    expect(range).toEqual({ from: "2026-12-20", to: "2026-12-26", days: 7 });
+    expect(result.ok && result.value.people.new_per_day.map((x) => x.day)).toEqual(["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"]);
+  });
+
+  it("the next view knows it already: one request, for the right days", async () => {
+    const { asked, deps } = fakeFunction(540);
+    await loadRange("1", null, deps);
+    expect(asked).toEqual([day("2026-12-25"), day("2026-12-26")]);
+    await loadRange("1", null, deps);
+    await loadRange("yesterday", null, deps);
+    expect(asked.slice(2)).toEqual([day("2026-12-26"), day("2026-12-25")]);
+  });
+
+  it("the same days by both clocks: the answer is here already, and the clock is remembered", async () => {
+    vi.setSystemTime(new Date("2026-12-25T09:00:00Z"));
+    const { asked, deps } = fakeFunction(540);
+    await loadRange("1", null, deps);
+    expect(asked).toEqual([day("2026-12-25")]);
+    vi.setSystemTime(new Date("2026-12-25T16:00:00Z"));
+    await loadRange("1", null, deps);
+    expect(asked.slice(1)).toEqual([day("2026-12-26")]);
+  });
+
+  it("never a third request: a second answer with yet another clock is drawn as it is", async () => {
+    const { asked, deps } = fakeFunction(540, -300);
+    const { range, result } = await loadRange("1", null, deps);
+    expect(asked).toEqual([day("2026-12-25"), day("2026-12-26")]);
+    expect(range).toEqual({ ...day("2026-12-26"), days: 1 });
+    expect(result.ok && result.value.people.clock?.offset_min).toBe(-300);
+    // The next view goes by the last answer.
+    await loadRange("1", null, deps);
+    expect(asked.slice(2)).toEqual([day("2026-12-25")]);
+  });
+
+  it("the second request fails: so does the load, and the next view asks for the right days at once", async () => {
+    const { asked, deps } = fakeFunction(540, "down", 540);
+    expect(await loadRange("1", null, deps)).toEqual({ range: { ...day("2026-12-26"), days: 1 }, result: { ok: false, error: "network" } });
+    expect(asked).toEqual([day("2026-12-25"), day("2026-12-26")]);
+    expect((await loadRange("1", null, deps)).result.ok).toBe(true);
+    expect(asked.slice(2)).toEqual([day("2026-12-26")]);
+  });
+
+  it("the first request fails: nothing more is asked, and the clock isn't forgotten", async () => {
+    remembered.offset = 540;
+    const { asked, deps } = fakeFunction("down", 540);
+    expect(await loadRange("1", null, deps)).toEqual({ range: { ...day("2026-12-26"), days: 1 }, result: { ok: false, error: "network" } });
+    expect(asked).toEqual([day("2026-12-26")]);
+    await loadRange("1", null, deps);
+    expect(asked.slice(1)).toEqual([day("2026-12-26")]);
+  });
+
+  it("the clock is gone from the answer (the database step undone): back to UTC days the same way", async () => {
+    remembered.offset = 540;
+    const { asked, deps } = fakeFunction("none");
+    expect((await loadRange("1", null, deps)).range).toEqual({ ...day("2026-12-25"), days: 1 });
+    expect(asked).toEqual([day("2026-12-26"), day("2026-12-25")]);
+    await loadRange("1", null, deps);
+    expect(asked.slice(2)).toEqual([day("2026-12-25")]);
+  });
+
+  it("a clock that can't be: UTC days, in one request", async () => {
+    for (const bad of [9999, 841, -721, 540.5]) {
+      const { asked, deps } = fakeFunction(bad);
+      expect((await loadRange("1", null, deps)).result.ok, String(bad)).toBe(true);
+      expect(asked, String(bad)).toEqual([day("2026-12-25")]);
+    }
+  });
+
+  it("the made-up answers go the same way", async () => {
+    const deps = { env: { ADMIN_SUGGESTIONS_FIXTURES: "1", VERCEL_ENV: "preview" } as unknown as NodeJS.ProcessEnv };
+    const { range, result } = await loadRange("1", null, deps);
+    expect(range).toEqual({ ...day("2026-12-26"), days: 1 });
+    expect(result).toEqual({ ok: true, value: dashboardFixture(day("2026-12-26")), fixtures: true });
+  });
+});
+
 describe("the contract helpers", () => {
   it("every fixture passes the answer check, for each platform and range", () => {
     for (const days of ["1", "yesterday", "3", "7", "30", "90"]) {
@@ -96,6 +212,34 @@ describe("the contract helpers", () => {
     for (const bad of [{ ...six, ...four }, { ...six, "50+": 1 }, { ...four, "14+": 1 }, { "0": 1, "1-3": 2, "10-49": 3, "50+": 4 }, { "0": 1, "1-3": 2 }, {}]) expect(ok(bad), Object.keys(bad).join(" ")).toBe(false);
   });
 
+  it("the keys that came with the clock: not needed, but of the right type when they're there", () => {
+    const f = dashboardFixture(REQ);
+    const people = (part: object) => isDashboard({ ...f, people: { ...f.people, ...part } });
+    const pets = (part: object) => isDashboard({ ...f, pets: { ...f.pets, ...part } });
+    expect(isDashboard(dashboardFixture(REQ, false))).toBe(true);
+    for (const good of [{ clock: { offset_min: 0, from: null } }, { clock: { offset_min: 9999, from: "2026-12-20" } }, { new_countries: [] }, { trials_started: 0 }]) expect(people(good), JSON.stringify(good)).toBe(true);
+    for (const bad of [
+      { clock: null }, { clock: 540 }, { clock: [] }, { clock: {} }, { clock: { offset_min: 540 } }, { clock: { offset_min: "540", from: null } }, { clock: { offset_min: null, from: null } },
+      { clock: { offset_min: 540, from: 20261220 } }, { clock: { offset_min: 540, from: "20 Dec" } },
+      { new_countries: null }, { new_countries: {} }, { new_countries: [{ country: "BR" }] }, { new_countries: [{ country: 1, n: 1 }] }, { new_countries: [{ country: "BR", n: "1" }] },
+      { trials_started: null }, { trials_started: "3" },
+    ]) expect(people(bad), JSON.stringify(bad)).toBe(false);
+    expect(pets({ got: [] })).toBe(true);
+    for (const bad of [{ got: null }, { got: {} }, { got: [{ pet: "bo", how: "legacy", n: 1 }] }, { got: [{ pet: "bo", how: "paws" }] }, { got: [{ how: "paws", n: 1 }] }]) expect(pets(bad), JSON.stringify(bad)).toBe(false);
+  });
+
+  it("a wrong one makes the whole answer a bad one", async () => {
+    const f = dashboardFixture(REQ);
+    const { impl } = fakeFetch(200, { ...f, people: { ...f.people, trials_started: "3" } });
+    expect(await loadDashboard(REQ, { env: ENV, fetchImpl: impl })).toEqual({ ok: false, error: "bad_answer" });
+  });
+
+  it("the clock is whole minutes from -720 to 840; anything else, or no clock, is UTC", () => {
+    for (const min of [-720, -300, 0, 540, 840]) expect(offsetOf({ offset_min: min, from: null }), String(min)).toBe(min);
+    for (const min of [-721, 841, 9999, 540.5]) expect(offsetOf({ offset_min: min, from: "2026-12-20" }), String(min)).toBe(0);
+    expect(offsetOf(undefined)).toBe(0);
+  });
+
   it("ranges are 1 (today) / 3 / 7 / 30 / 90 days counting both ends, anything unknown 30, and well inside the function's 120", () => {
     const now = new Date("2026-12-25T23:59:00Z");
     expect(rangeOf("1", now)).toEqual({ from: "2026-12-25", to: "2026-12-25", days: 1 });
@@ -112,6 +256,21 @@ describe("the contract helpers", () => {
     expect(days("2027-01-01T00:00:01Z")).toEqual({ from: "2026-12-31", to: "2026-12-31", days: "yesterday" });
     expect(days("2028-03-01T00:00:01Z")).toEqual({ from: "2028-02-29", to: "2028-02-29", days: "yesterday" });
     expect(dashRequest(days("2026-12-25T09:00:00Z"), "ios")).toEqual({ from: "2026-12-24", to: "2026-12-24", platform: "ios" });
+  });
+
+  it("with a clock, today is its day: at UTC+9 the next one begins at 15:00 UTC", () => {
+    const days = (picked: string, now: string, offset = 540) => {
+      const { from, to } = rangeOf(picked, new Date(now), offset);
+      return [from, to];
+    };
+    expect(days("1", "2026-12-25T14:59:59Z")).toEqual(["2026-12-25", "2026-12-25"]);
+    expect(days("1", "2026-12-25T15:00:00Z")).toEqual(["2026-12-26", "2026-12-26"]);
+    expect(days("yesterday", "2026-12-25T14:59:59Z")).toEqual(["2026-12-24", "2026-12-24"]);
+    expect(days("yesterday", "2026-12-25T15:00:00Z")).toEqual(["2026-12-25", "2026-12-25"]);
+    expect(days("7", "2026-12-31T15:00:00Z")).toEqual(["2026-12-26", "2027-01-01"]);
+    // West of UTC it begins later.
+    expect(days("1", "2026-12-25T04:59:59Z", -300)).toEqual(["2026-12-24", "2026-12-24"]);
+    expect(days("1", "2026-12-25T05:00:00Z", -300)).toEqual(["2026-12-25", "2026-12-25"]);
   });
 
   it("platform is android, ios or nothing", () => {
