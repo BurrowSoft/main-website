@@ -22,6 +22,7 @@
   border: 1px solid var(--ring); background: var(--surface-1); color: var(--ink);
 }
 .filters a[aria-current="true"] { border-color: var(--accent); font-weight: 600; }
+.since { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--ink-2); }
 .fixtures { flex-basis: 100%; margin: 0; font-size: 13px; padding: 8px 12px; border-radius: 10px; background: #fff4d6; color: #5c4400; }
 .tiles { margin: 0 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 12px; }
 .tile { background: var(--surface-1); border-radius: 14px; box-shadow: 0 0 0 1px var(--ring); padding: 14px 16px; }

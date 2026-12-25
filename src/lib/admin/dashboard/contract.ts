@@ -119,12 +119,12 @@ export function isDashboard(v: unknown): v is Dashboard {
 
 // --- The page's filters -> a request. ---
 
-export const RANGES = [7, 30, 90] as const;
+export const RANGES = [1, 3, 7, 30, 90] as const;
 export type Range = { from: string; to: string; days: (typeof RANGES)[number] };
 
-// "Last N days" ending today (UTC), N in 7 / 30 / 90; anything else is 30.
+// N days ending today (UTC), counting both ends, N in RANGES (1 = today alone); anything else is 30.
 export function rangeOf(days: string | undefined, now: Date = new Date()): Range {
-  const n = days === "7" ? 7 : days === "90" ? 90 : 30;
+  const n = RANGES.find((r) => String(r) === days) ?? 30;
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   return { from: iso(new Date(now.getTime() - (n - 1) * 86_400_000)), to: iso(now), days: n };
 }

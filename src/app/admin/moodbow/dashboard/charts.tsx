@@ -80,16 +80,19 @@ export function VStack({ cats, series, every = 5 }: { cats: string[]; series: Se
   const tot = cats.map((_, i) => series.reduce((a, x) => a + at(x.values, i), 0));
   const max = niceMax(Math.max(0, ...tot));
   const bw = (W - L - R) / Math.max(cats.length, 1);
+  // Never wider than 72, so three days are columns and not blocks.
+  const w = Math.min(bw - 4, 72);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img" className={s.chart}>
       <AxisY x0={L} x1={W - R} y0={H - B} y1={T} max={max} />
       {cats.map((c, i) => {
+        const x0 = L + i * bw + (bw - w) / 2;
         let y = H - B;
         const marks = series.map((x, si) => {
           const h = ((H - B - T) * at(x.values, i)) / max;
           const top = si === series.length - 1, gap = si ? 2 : 0;
-          const d = top ? barPath(L + i * bw + 2, y - h, bw - 4, h - gap, 4, "up")
-                        : h - gap > 0 ? `M${L + i * bw + 2},${y}h${bw - 4}v${-(h - gap)}h${-(bw - 4)}Z` : "";
+          const d = top ? barPath(x0, y - h, w, h - gap, 4, "up")
+                        : h - gap > 0 ? `M${x0},${y}h${w}v${-(h - gap)}h${-w}Z` : "";
           y -= h;
           return d ? <path key={si} d={d} fill={`var(${x.color})`} /> : null;
         });
@@ -110,6 +113,10 @@ export function Lines({ cats, series, every = 5, labelEnds = true }: { cats: str
   const W = 560, H = 220, L = 44, R = labelEnds ? 70 : 10, T = 10, B = 26;
   const max = niceMax(Math.max(0, ...series.flatMap((x) => x.values)));
   const step = (W - L - R) / Math.max(cats.length - 1, 1);
+  // The hover areas meet halfway and stop at the chart's edges: with two or three days they reached into the next card.
+  const from = (i: number) => Math.max(0, L + (i - 0.5) * step), to = (i: number) => Math.min(W, L + (i + 0.5) * step);
+  // Two or three points: a dot (8 across, in a 2 ring of the card) on each, so a short line still reads as days.
+  const dots = cats.length <= 3;
   const X = (i: number) => L + i * step, Y = (v: number) => H - B - ((H - B - T) * v) / max;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img" className={s.chart}>
@@ -117,13 +124,14 @@ export function Lines({ cats, series, every = 5, labelEnds = true }: { cats: str
       {series.map((x) => (
         <g key={x.name}>
           <path d={x.values.map((v, i) => `${i ? "L" : "M"}${X(i)},${Y(v)}`).join("")} fill="none" stroke={`var(${x.color})`} strokeWidth={2} strokeLinejoin="round" />
-          {labelEnds && x.values.length > 0 && <text x={X(cats.length - 1) + 8} y={Y(at(x.values, x.values.length - 1)) + 4} className={s.val}>{x.name}</text>}
+          {dots && x.values.map((v, i) => <circle key={i} cx={X(i)} cy={Y(v)} r={5} fill={`var(${x.color})`} stroke="var(--surface-1)" strokeWidth={2} />)}
+          {labelEnds && x.values.length > 0 && <text x={X(cats.length - 1) + (dots ? 10 : 8)} y={Y(at(x.values, x.values.length - 1)) + 4} className={s.val}>{x.name}</text>}
         </g>
       ))}
       {cats.map((c, i) => (
         <g key={c}>
           {i % every === 0 && <text x={X(i)} y={H - 8} textAnchor="middle">{c}</text>}
-          <rect x={X(i) - step / 2} y={T} width={step} height={H - B - T} className={s.hit}
+          <rect x={from(i)} y={T} width={to(i) - from(i)} height={H - B - T} className={s.hit}
                 data-tip={`${c}: ` + series.map((x) => `${x.name} ${fmt(at(x.values, i))}`).join(" · ")} />
         </g>
       ))}
