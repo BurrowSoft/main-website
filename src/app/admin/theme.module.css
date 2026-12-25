@@ -1,0 +1,12 @@
+/* /admin's one set of colors, on <html> (layout.tsx): always dark, whatever the computer is set to. The inbox and the
+   dashboard use these; only the chart colors are the dashboard's own (moodbow/dashboard/dashboard.module.css). */
+.admin {
+  color-scheme: dark;
+  --page: #121018; --surface: #1c1924; --raised: #282333;
+  --ink: #f1edf7; --ink-2: #b0a8bf;
+  --line: rgba(255, 255, 255, 0.10); --control: #7a7189; --accent: #d88aa6;
+  --warn: #3a2a08; --warn-text: #ffe2a0; --care: #4d1328; --care-text: #ffc7d4;
+  background: var(--page);
+  color: var(--ink);
+}
+.admin :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
