@@ -15,6 +15,12 @@ export function balanceRows(balances: Paws["balances"]): [string, number][] {
   return bands.map((b) => [b === "0" ? "0 paws" : b.replace("-", "–").replace("+", " or more"), n.get(b) ?? 0]);
 }
 
+// A day's average, always with one decimal. One too small for that is "<0.1": "0.0" would say there was none.
+export function average(n: number): string {
+  const words = n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return n > 0 && words === "0.0" ? "<0.1" : words;
+}
+
 const DAY_MS = 86_400_000;
 
 // A day starts `offset` minutes before midnight UTC (no offset: the answer had no clock, and days are UTC). By the reader's

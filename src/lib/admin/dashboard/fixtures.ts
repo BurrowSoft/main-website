@@ -27,10 +27,25 @@ function weeks(from: string, to: string): string[] {
 }
 
 const PETS = ["bo", "monkey", "shiba", "capybara", "mangotree", "kuma", "penguin", "chick", "moon", "mochi", "hamster", "fen"];
-// Where the new people are: more than the card has rows for.
+// Where people are: more than a card has rows for.
 const COUNTRIES = ["BR", "US", "ID", "VN", "DE", "not set", "IN", "MX", "FR", "ES", "JP", "GB", "PH", "IT", "PL", "KE", "CA"];
 
-// ownerDay = false: the answer as it is before the database step, with none of the keys that came with the clock.
+// So many over the rows, each in one of them: a quarter of those left in each row, and what's left after that in the last.
+function split(all: number, into: number): number[] {
+  let left = all;
+  return Array.from({ length: into }, (_, i) => {
+    const n = i < into - 1 ? Math.ceil(left / 4) : left;
+    left -= n;
+    return n;
+  });
+}
+
+function inCountries(people: number): { country: string; n: number }[] {
+  const parts = split(people, COUNTRIES.length);
+  return COUNTRIES.map((country, i) => ({ country, n: parts[i] ?? 0 })).filter((c) => c.n > 0).sort((a, b) => b.n - a.n);
+}
+
+// ownerDay = false: the answer as it is before the clock, with none of the keys that came with it or after it.
 export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
   const r = rng([...`${req.from}${req.to}${req.platform ?? ""}`].reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
   const int = (lo: number, hi: number) => Math.floor(lo + r() * (hi - lo + 1));
@@ -124,18 +139,29 @@ export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
   // Worked out from the numbers above, which stay as they were. The clock began three days before the last one asked for,
   // so the last 7 days and more have earlier days in them.
   const from = new Date(Date.parse(`${req.to}T00:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10);
-  // Each new person is in one row: a quarter of those left in each, and what's left after that in the last.
-  let left = d.people.new_per_day.reduce((a, x) => a + x.guest + x.email, 0);
-  const new_countries = COUNTRIES.map((country, i) => {
-    const n = i < COUNTRIES.length - 1 ? Math.ceil(left / 4) : left;
-    left -= n;
-    return { country, n };
-  }).filter((c) => c.n > 0).sort((a, b) => b.n - a.n);
+  const new_countries = inCountries(d.people.new_per_day.reduce((a, x) => a + x.guest + x.email, 0));
   // A part of all they own, more of it in more days (a request has 120 at most).
   const got = d.pets.owned.flatMap(({ pet, how, n }) => (how === "legacy" ? [] : [{ pet, how, n: Math.ceil((n * ds.length) / 120) }]));
+
+  // The free trials by plan and by store: twice the same ones. Those from the web are those with no plan known.
+  const trials_started = 2 * ds.length;
+  const web = Math.floor(trials_started / 10), monthly = Math.ceil(trials_started / 3), apple = Math.ceil(trials_started / 4);
+  const trials = {
+    by_plan: { yearly: trials_started - monthly - web, monthly, other: web },
+    by_store: { play: trials_started - apple - web, apple, stripe: web },
+  };
+  // The people active in the range: those of its busiest day and some more for each other one, never more than have an
+  // account. The same people by country and by the paws they had.
+  const perDay = d.activity.active_per_day.map((x) => x.n);
+  const active = Math.min(2200, Math.max(...perDay) + 90 * (ds.length - 1));
+  const [none = 0, to3 = 0, to6 = 0, to10 = 0, to13 = 0, more = 0] = split(active, 6);
+  // One install for each person active on a day, with one pet on its screen.
+  const onScreen = split(perDay.reduce((a, b) => a + b, 0), PETS.length);
   return {
     ...d,
-    people: { ...d.people, clock: { offset_min: 540, from }, new_countries, trials_started: 2 * ds.length },
-    pets: { ...d.pets, got },
+    people: { ...d.people, clock: { offset_min: 540, from }, new_countries, trials_started, trials },
+    activity: { ...d.activity, active_countries: inCountries(active) },
+    pets: { ...d.pets, got, in_use: PETS.map((pet, i) => ({ pet, n: onScreen[i] ?? 0 })) },
+    paws: { ...d.paws, held: { "0": none, "1-3": to3, "4-6": to6, "7-10": to10, "11-13": to13, "14+": more } },
   };
 }

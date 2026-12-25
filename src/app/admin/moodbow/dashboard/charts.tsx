@@ -140,7 +140,8 @@ export function Lines({ cats, series, every = 5, labelEnds = true }: { cats: str
   );
 }
 
-export function HBars({ rows, color = "--s1", colors }: { rows: [string, number][]; color?: string; colors?: string[] }) {
+// show: how a row's number is written. The bars go by the numbers in rows.
+export function HBars({ rows, color = "--s1", colors, show = fmt }: { rows: [string, number][]; color?: string; colors?: string[]; show?: (n: number) => string }) {
   const W = 560, rowH = 24, L = 130, R = 60, T = 4;
   const H = T + rows.length * rowH + 4;
   const max = Math.max(1, ...rows.map((r) => r[1]));
@@ -152,8 +153,8 @@ export function HBars({ rows, color = "--s1", colors }: { rows: [string, number]
           <g key={name}>
             <text x={L - 8} y={y + 15} textAnchor="end">{name}</text>
             {v > 0 && <path d={barPath(L, y + 4, Math.max(w, 2), rowH - 8, 4, "right")} fill={`var(${colors ? colors[i] : color})`} />}
-            <text x={L + w + 6} y={y + 15} className={s.val}>{fmt(v)}</text>
-            <rect x={0} y={y} width={W} height={rowH} className={s.hit} data-tip={`${name}: ${fmt(v)}`} />
+            <text x={L + w + 6} y={y + 15} className={s.val}>{show(v)}</text>
+            <rect x={0} y={y} width={W} height={rowH} className={s.hit} data-tip={`${name}: ${show(v)}`} />
           </g>
         );
       })}
