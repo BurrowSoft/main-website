@@ -1,0 +1,119 @@
+// Made-up totals for walking the page with no keys (ADMIN_SUGGESTIONS_FIXTURES=1, never on Production). The same
+// request always gives the same numbers. Nothing here is real data.
+import type { DashRequest, Dashboard, PerPet } from "./contract";
+
+// A small fixed-seed generator, so the numbers are stable between renders and tests.
+function rng(seed: number) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}
+
+function days(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`); t += 86_400_000) out.push(new Date(t).toISOString().slice(0, 10));
+  return out;
+}
+
+// Mondays from the week holding `from` through `to`.
+function weeks(from: string, to: string): string[] {
+  const start = new Date(`${from}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+  const out: string[] = [];
+  for (let t = start.getTime(); t <= Date.parse(`${to}T00:00:00Z`); t += 7 * 86_400_000) out.push(new Date(t).toISOString().slice(0, 10));
+  return out;
+}
+
+const PETS = ["bo", "monkey", "shiba", "capybara", "mangotree", "kuma", "penguin", "chick", "moon", "mochi", "hamster", "fen"];
+
+export function dashboardFixture(req: DashRequest): Dashboard {
+  const r = rng([...`${req.from}${req.to}${req.platform ?? ""}`].reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
+  const int = (lo: number, hi: number) => Math.floor(lo + r() * (hi - lo + 1));
+  const ds = days(req.from, req.to);
+  const share = req.platform === "android" ? 0.72 : req.platform === "ios" ? 0.28 : 1;
+  const scaled = (n: number) => Math.round(n * share);
+
+  const perPet: PerPet[] = PETS.map((pet, i) => ({
+    pet,
+    wanted: int(0, 40 - i * 3),
+    plus_started: int(0, 6 - Math.floor(i / 2)),
+    looked_at: int(20, 160 - i * 10),
+    chose: int(0, 30 - i * 2),
+    hidden: int(0, 4),
+    shown: int(0, 3),
+  }));
+
+  return {
+    people: {
+      accounts: { guest: 1840, email: 612 },
+      new_per_day: ds.map((day) => ({ day, guest: int(8, 34), email: int(2, 12) })),
+      onboarded_per_day: ds.map((day) => ({ day, n: int(6, 30) })),
+    },
+    activity: {
+      active_per_day: ds.map((day) => ({ day, n: int(180, 320) })),
+      per_week: weeks(req.from, req.to).map((week) => {
+        const active = int(700, 1100);
+        return { week, active, returning: Math.round(active * (0.45 + r() * 0.2)) };
+      }),
+    },
+    plus: {
+      plus_now: 143,
+      trialing: 21,
+      pending_cancel: 9,
+      by_plan: { yearly: 88, monthly: 47, other: 8 },
+      by_store: { play: 97, apple: 38, stripe: 8 },
+      in_store_grace: 3,
+      web_past_due: 1,
+    },
+    pets: {
+      owned: [
+        { pet: "bo", how: "legacy", n: 1310 },
+        { pet: "bo", how: "starter", n: 402 },
+        ...PETS.slice(1).flatMap((pet, i) => [
+          { pet, how: "paws" as const, n: int(10, 220 - i * 15) },
+          ...(i < 4 ? [{ pet, how: "starter" as const, n: int(20, 140 - i * 25) }] : []),
+        ]),
+      ],
+      per_pet: perPet,
+    },
+    paws: {
+      per_day: ds.map((day) => ({ day, earned: int(600, 1400), spent: int(200, 900), gifted: int(0, 40) })),
+      balances: { "0": 310, "1-9": 820, "10-49": 540, "50+": 96 },
+    },
+    installs: {
+      funnel: {
+        first_open: scaled(1900),
+        checkin_done: scaled(1610),
+        checkin_skip: scaled(240),
+        consent_shown: scaled(1580),
+        consent_continue: scaled(1420),
+        account_ok: scaled(1390),
+      },
+      versions: [
+        { platform: "android" as const, version: "2.2.4", n: 4200 },
+        { platform: "android" as const, version: "2.2.3", n: 1900 },
+        { platform: "android" as const, version: "2.1.9", n: 700 },
+        { platform: "android" as const, version: "1.4.6", n: 260 },
+        { platform: "ios" as const, version: "2.0.1", n: 1500 },
+        { platform: "ios" as const, version: "1.4.4", n: 380 },
+      ].filter((v) => !req.platform || v.platform === req.platform),
+    },
+    countries: {
+      countries: [
+        { country: "TH", n: 820 },
+        { country: "BR", n: 410 },
+        { country: "US", n: 360 },
+        { country: "ID", n: 240 },
+        { country: "VN", n: 190 },
+        { country: "DE", n: 88 },
+        { country: "FR", n: 61 },
+        { country: "ES", n: 40 },
+        { country: "not set", n: 120 },
+        { country: "other", n: 123 },
+      ],
+      floor: 5,
+    },
+  };
+}

@@ -44,7 +44,12 @@ export default async function Suggestions({ searchParams }: { searchParams: Prom
     <section className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Suggestions</h1>
-        <SignOutButton />
+        <div className="flex items-center gap-4">
+          <a href="/admin/moodbow/dashboard" className="text-sm underline">
+            Moodbow dashboard
+          </a>
+          <SignOutButton />
+        </div>
       </header>
       {done ? (
         <p role="status" className="rounded-lg bg-slate-100 p-3">
