@@ -1,7 +1,7 @@
 // The words for each range and each group of paws, a day's average, and which hours a range's days are on a reader's clock.
 import { describe, expect, it } from "vitest";
 import { RANGES, rangeOf } from "./contract";
-import { average, balanceRows, counterNote, dayWords, rangeWords } from "./words";
+import { average, balanceRows, counted, counterNote, dayWords, rangeWords } from "./words";
 
 describe("the words for a range", () => {
   it("Today and Yesterday are words of their own, and 3 days read as days", () => {
@@ -12,6 +12,13 @@ describe("the words for a range", () => {
 
   it("no range ever says 1 days", () => {
     for (const days of RANGES) expect(Object.values(rangeWords(days)).join(" | "), String(days)).not.toMatch(/\b1 days/);
+  });
+});
+
+describe("a number and its words", () => {
+  it("one is singular, none and the rest are plural", () => {
+    const late = (n: number) => counted(n, "web payment is late", "web payments are late");
+    expect([0, 1, 2, 1234].map(late)).toEqual(["0 web payments are late", "1 web payment is late", "2 web payments are late", "1,234 web payments are late"]);
   });
 });
 

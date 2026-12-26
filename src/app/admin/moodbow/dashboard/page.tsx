@@ -7,7 +7,7 @@ import { isAdmin } from "@/lib/admin/auth";
 import { loadRange } from "@/lib/admin/dashboard/client";
 import { type Dashboard, type GotHow, type PerPetKey, type Platform, type Range, RANGES, offsetOf, platformOf } from "@/lib/admin/dashboard/contract";
 import { petName } from "@/lib/admin/dashboard/pets";
-import { average, balanceRows, counterNote, rangeWords } from "@/lib/admin/dashboard/words";
+import { average, balanceRows, counted, counterNote, rangeWords } from "@/lib/admin/dashboard/words";
 import { SignOutButton } from "../../suggestions/SignOutButton";
 import { Card, fmt, HBars, HStack, Lines, VStack } from "./charts";
 import { Since } from "./since";
@@ -143,11 +143,9 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
     ["Opened the app", f.first_open], ["First check-in", f.checkin_done], ["Saw the consent", f.consent_shown],
     ["Continued", f.consent_continue], ["Account ready", f.account_ok],
   ];
-  // App versions: the 3 most used major.minor lines, the rest "Older".
+  // App versions: the 3 newest major.minor lines, the rest "Older". A new one has its own colour from its first day.
   const line = (v: string) => v.split(".").slice(0, 2).join(".");
-  const lineTotals = new Map<string, number>();
-  d.installs.versions.forEach((v) => lineTotals.set(line(v.version), (lineTotals.get(line(v.version)) ?? 0) + v.n));
-  const top = [...lineTotals].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k).sort().reverse();
+  const top = [...new Set(d.installs.versions.map((v) => line(v.version)))].sort((a, b) => b.localeCompare(a, "en", { numeric: true })).slice(0, 3);
   const groups = [...top, "Older"];
   const verRows: [string, number[]][] = (["android", "ios"] as const)
     .filter((p) => !platform || p === platform)
@@ -290,7 +288,7 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
             <HBars rows={plusFromPet} color="--s4" />
           </Card>
 
-          <Card title={`First-run steps (${words.title})`} sub={`How many new installs reached each step, in the order the first run goes. First check-in counts Save and Skip (${fmt(f.checkin_skip)} skipped). The starter pet pick comes after the account (see Starter pet picks). Installs, not people. ${platformNote}${note}`}
+          <Card title={`First-run steps (${words.title})`} sub={`How many new installs reached each step, in the order the first run goes. First check-in counts Save and Skip (${fmt(f.checkin_skip)} skipped). In the newest app versions people choose their pet first, before the check-in; in older ones, after the account (see Starter pet picks). Installs, not people. ${platformNote}${note}`}
                 src={<><code>funnel_daily</code>: <code>first_open</code> → <code>checkin_done</code> (of which <code>checkin_skip</code>) → <code>consent_shown</code> → <code>consent_continue</code> → <code>account_ok</code>.</>}
                 empty={nothing(...funnel.map(([, n]) => n))}
                 table={{ head: ["Step", "Installs"], rows: funnel }}>
@@ -330,13 +328,13 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
         </div>
 
         <div className={s.grid}>
-          <Card title="Plus right now, by plan" sub={`A snapshot of today. We keep one row per person, so there is no history of past subscriptions. ${fmt(d.plus.pending_cancel)} renewals are due to stop.${ignores}`}
+          <Card title="Plus right now, by plan" sub={`A snapshot of today. We keep one row per person, so there is no history of past subscriptions. ${counted(d.plus.pending_cancel, "renewal is", "renewals are")} due to stop.${ignores}`}
                 src={<><code>entitlements</code>: has_plus&apos;s rule; plan from <code>store_product_id</code>.</>}
                 table={{ head: ["Plan", "People"], rows: [["Yearly", d.plus.by_plan.yearly], ["Monthly", d.plus.by_plan.monthly], ["Web (plan not known)", d.plus.by_plan.other]] }}>
             <HBars rows={[["Yearly", d.plus.by_plan.yearly], ["Monthly", d.plus.by_plan.monthly], ["Web (plan not known)", d.plus.by_plan.other]]} colors={["--s1", "--s2", "--s3"]} />
           </Card>
 
-          <Card title="Plus right now, by store" sub={`Same snapshot. ${fmt(d.plus.in_store_grace)} are in the store's grace period; ${fmt(d.plus.web_past_due)} web payments are late but still inside their 7 days.${ignores}`}
+          <Card title="Plus right now, by store" sub={`Same snapshot. ${counted(d.plus.in_store_grace, "is", "are")} in the store's grace period; ${counted(d.plus.web_past_due, "web payment is late but still inside its", "web payments are late but still inside their")} 7 days.${ignores}`}
                 src={<><code>entitlements.source</code>; <code>grace_until</code>; web <code>past_due</code>.</>}
                 table={{ head: ["Store", "People"], rows: [["Google Play", d.plus.by_store.play], ["App Store", d.plus.by_store.apple], ["Web", d.plus.by_store.stripe]] }}>
             <HBars rows={[["Google Play", d.plus.by_store.play], ["App Store", d.plus.by_store.apple], ["Web", d.plus.by_store.stripe]]} colors={["--s1", "--s2", "--s3"]} />
@@ -349,7 +347,7 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
             <HBars rows={owned} color="--s1" />
           </Card>
 
-          <Card title="Starter pet picks, all so far" sub={`The first pet new people chose with their 3 starting paws (Bo is selected for them). Only 3-paw pets can be picked.${ignores}`}
+          <Card title="Starter pet picks, all so far" sub={`The first pet new people chose with their 3 starting paws. Until app 2.2.4 Bo was selected for them. Only 3-paw pets can be picked.${ignores}`}
                 src={<><code>owned_pets</code> where <code>how = &apos;starter&apos;</code>.</>}
                 empty={noRows(starter)}
                 table={{ head: ["Pet", "Picks"], rows: starter }}>

@@ -8,6 +8,9 @@ export function rangeWords(days: Range["days"]): { filter: string; title: string
   return { filter: `Last ${days} days`, title: `last ${days} days`, nothing: `Nothing in the last ${days} days.` };
 }
 
+// A number and the words after it: one set for 1, the other for the rest ("1 renewal is", "0 renewals are").
+export const counted = (n: number, one: string, others: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : others}`;
+
 // Paws people hold, a row for each group the function sent: "0 paws", "1–3", …, "14 or more".
 export function balanceRows(balances: Paws["balances"]): [string, number][] {
   const bands: readonly string[] = "14+" in balances ? BALANCE_BANDS : OLD_BALANCE_BANDS;
