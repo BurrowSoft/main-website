@@ -1,5 +1,6 @@
 // The page as the server sends it, with the made-up numbers: the days picked, then the all-time totals behind a closed line,
 // and no number from one part in the other. One day has no empty chart, and nothing says "1 days".
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { remembered } from "@/lib/admin/dashboard/client";
@@ -48,8 +49,11 @@ const titles = (part: string) => [...part.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m
 // Each tile as "title | number | small line".
 const TILE = /<div[^>]*>([^<]*)<\/div><div[^>]*>([^<]*)<\/div><div[^>]*>([^<]*)<\/div><\/div>/g;
 const tiles = (part: string) => [...part.matchAll(TILE)].map((m) => m.slice(1, 4));
-const charts = (out: string) => out.match(/<svg [\s\S]*?<\/svg>/g) ?? [];
-const circles = (out: string) => out.match(/<circle /g)?.length ?? 0;
+// Each chart's own markup: a card has its source line right after its chart.
+const charts = (out: string) => out.match(/data-chart[\s\S]*?>Source: /g) ?? [];
+// A bar, a column or a dot in its colour, or a line that goes somewhere.
+const DRAWN = /<i [^>]*background:var\(--|<path d="M[^"]*L/;
+const dots = (out: string) => out.match(/data-dot/g)?.length ?? 0;
 const chosen = (out: string) => [...out.matchAll(/<a [^>]*aria-current="true"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
 
 const oneDay = (day: string) => [`New people ${day}`, `Active people ${day}`, `Pets people want (${day})`, `Paws earned, given and spent ${day}`, `Plus started from a pet (${day})`, `First-run steps (${day})`, `App versions in use (${day})`];
@@ -202,10 +206,10 @@ describe("the dashboard's ranges", () => {
   it("Today: every chart draws something, the words say today, and nothing says 1 days", async () => {
     const out = await html("1");
     expect(charts(out)).toHaveLength(13);
-    for (const c of charts(out)) expect(c).toMatch(/<path d="M[^"]*[VHLvh]/);
+    for (const c of charts(out)) expect(c).toMatch(DRAWN);
     // A line of one point is a path with only its M, which draws nothing.
     expect(out).not.toMatch(/ d="M[^A-Za-z"]*"/);
-    expect(circles(out)).toBe(0);
+    expect(dots(out)).toBe(0);
     for (const row of ["Guest", "With email", "Checked in", "Earned", "Given", "Spent", "0 paws", "7–10", "14 or more"]) expect(out).toContain(`data-tip="${row}: `);
     expect(out).not.toMatch(/\b1 days/);
     expect(chosen(out)).toEqual(["Today", "All platforms"]);
@@ -214,9 +218,9 @@ describe("the dashboard's ranges", () => {
   it("Yesterday: the UTC day before today, drawn like Today, and today is only said where it means now", async () => {
     const out = await html("yesterday");
     expect(charts(out)).toHaveLength(13);
-    for (const c of charts(out)) expect(c).toMatch(/<path d="M[^"]*[VHLvh]/);
+    for (const c of charts(out)) expect(c).toMatch(DRAWN);
     expect(out).not.toMatch(/ d="M[^A-Za-z"]*"/);
-    expect(circles(out)).toBe(0);
+    expect(dots(out)).toBe(0);
     expect(out).toContain("<td>2026-12-24</td>");
     expect(out).not.toContain("2026-12-25");
     // The filter, and the two cards about how things stand now.
@@ -227,7 +231,7 @@ describe("the dashboard's ranges", () => {
   it("the last 3 days: the charts stay, with a dot on each day", async () => {
     const out = await html("3");
     // Active people (3) and paws earned, given and spent (3 each).
-    expect(circles(out)).toBe(12);
+    expect(dots(out)).toBe(12);
     expect(chosen(out)).toEqual(["Last 3 days", "All platforms"]);
   });
 
@@ -236,7 +240,7 @@ describe("the dashboard's ranges", () => {
       const out = await html(days);
       expect([...out.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map((m) => m[1]).slice(0, 6)).toEqual(["Today", "Yesterday", "Last 3 days", "Last 7 days", "Last 30 days", "Last 90 days"]);
       expect(chosen(out)).toEqual(["Last 30 days", "All platforms"]);
-      expect(circles(out)).toBe(0);
+      expect(dots(out)).toBe(0);
     }
   });
 
@@ -289,7 +293,7 @@ describe("with the owner's day", () => {
     expect(tiles(picked).map((t) => t[0])).toEqual(["New people", people, "Paws earned", "Free trials started"]);
     expect(titles(now)).toEqual(NOW);
     expect(tiles(now).map((t) => t[0])).toEqual(["People with an account", "Plus", ...(days === "yesterday" ? [] : ["Active this week"])]);
-    for (const c of charts(picked)) expect(c).toMatch(/<path d="M[^"]*[VHLvh]/);
+    for (const c of charts(picked)) expect(c).toMatch(DRAWN);
   });
 
   it("the days are the owner's: at 01:00 on the 26th there, Today is the 26th, and the next view is the same", async () => {
@@ -540,8 +544,8 @@ describe("with the owner's day", () => {
       expect(tips(part)).toEqual(["Bo: 10.0", "Tsuki: 9.0", "Kuma: 7.1", "Mochi: 5.7", "Fen: 4.3", "Kiki: 3.0", "Rosie: 2.1", "Other 2 pets: 1.6"]);
       expect([...part.matchAll(/<tr><td>([^<]*)<\/td><td[^>]*>([^<]*)<\/td><\/tr>/g)].map((m) => `${m[1]}: ${m[2]}`)).toEqual(tips(part));
       expect(part).toContain("<th>Pet</th><th>Installs per day</th>");
-      // The bars go by the sums: the first is as wide as they get, 370, and the second 9/10 of it.
-      expect([...part.matchAll(/<path d="M130,[0-9.]+H([0-9.]+)/g)].slice(0, 2).map((m) => Math.round(Number(m[1])))).toEqual([496, 459]);
+      // The bars go by the sums: the first is as wide as they get, and the second 9/10 of it.
+      expect([...part.matchAll(/<i style="width:calc\(\(100% - 60px\) \* ([\d.]+)\)/g)].slice(0, 2).map((m) => Number(m[1]))).toEqual([1, 0.9]);
     });
 
     it("a pet on hardly any screen says so: less than 0.1 a day isn't 0.0", async () => {
@@ -577,7 +581,7 @@ describe("with the owner's day", () => {
       change = paws(30, 3, 9);
       const part = card(await html("1"), "Paws earned, given and spent today");
       expect(tips(part)).toEqual(["Earned: 30", "Given: 3", "Spent: 9"]);
-      expect([...part.matchAll(/fill="var\((--s[0-9])\)"/g)].map((m) => m[1])).toEqual(["--s1", "--s3", "--s2"]);
+      expect([...part.matchAll(/<i style="width:[^"]*background:var\((--s[0-9])\)"/g)].map((m) => m[1])).toEqual(["--s1", "--s3", "--s2"]);
       expect(part).toContain("<th>Day</th><th>Earned</th><th>Given</th><th>Spent</th>");
     });
 
@@ -639,5 +643,56 @@ describe("with the owner's day", () => {
       for (const all of [want, inUse]) expect(all).toContain(" Shows all platforms: this card ignores the platform filter. Follows your midnight from 20 Dec on.");
       expect(steps).toContain(" iPhone only. Follows your midnight from 20 Dec on.");
     });
+  });
+});
+
+describe("the app versions", () => {
+  const on = (...versions: [string, number][]) => (d: Dashboard): Dashboard => ({ ...d, installs: { ...d.installs, versions: versions.map(([version, n]) => ({ platform: "android" as const, version, n })) } });
+  const names = (part: string) => [...part.matchAll(/background:var\((--s\d)\)"><\/i>([^<]+)<\/span>/g)].map((m) => `${m[2]} ${m[1]}`);
+
+  it("the three newest have a colour of their own, a new one from its first install on, and the others are Older", async () => {
+    change = on(["2.2.6", 4000], ["2.2.5", 300], ["2.1.9", 2000], ["2.0.1", 1500], ["1.4.6", 900], ["9.0.0", 1]);
+    const part = card(parts(await html("1")).picked, "App versions in use (today)");
+    expect(names(part)).toEqual(["9.0 --s1", "2.2 --s2", "2.1 --s3", "Older --s4"]);
+    const row = part.match(/<tr><td>Android<\/td>[\s\S]*?<\/tr>/)?.[0] ?? "";
+    expect([...row.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map((m) => m[1])).toEqual(["Android", "1", "4,300", "2,000", "2,400"]);
+  });
+
+  it("2.10 is newer than 2.9", async () => {
+    change = on(["2.9.0", 10], ["2.10.0", 5], ["2.8.0", 3]);
+    expect(names(card(parts(await html("1")).picked, "App versions in use (today)"))).toEqual(["2.10 --s1", "2.9 --s2", "2.8 --s3", "Older --s4"]);
+  });
+});
+
+describe("the charts on a phone", () => {
+  it("no text is part of a drawing, which shrinks with its card, and no size in the stylesheet is under 11px", async () => {
+    for (const clock of [false, true]) for (const days of ["1", "3", "30", "90"]) {
+      ownerDay = clock;
+      const out = await html(days);
+      expect(charts(out).length, days).toBeGreaterThan(12);
+      expect(out, days).not.toContain("<text");
+    }
+    remembered.offset = 0;
+    const sizes = [...readFileSync("src/app/admin/moodbow/dashboard/dashboard.module.css", "utf8").matchAll(/font-size:\s*([\d.]+)px/g)].map((m) => Number(m[1]));
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(Math.min(...sizes)).toBe(11);
+  });
+
+  it("a column's parts and its hover text hold the day's numbers", async () => {
+    const [first] = charts(await html("3"));
+    // Three days, each with guests and people with email: six parts, none taller than the plot.
+    const heights = [...first!.matchAll(/<i style="height:([\d.]+)%;background:var\(--s[12]\)"/g)].map((m) => Number(m[1]));
+    expect(heights).toHaveLength(6);
+    for (const h of heights) expect(h).toBeLessThanOrEqual(100);
+    expect(first).toMatch(/data-tip="12-25: Guest \d+ · Email \d+ · total \d+"/);
+  });
+});
+
+describe("the dashboard's words", () => {
+  it("one late payment is singular, and the starter picks say until when Bo was selected", async () => {
+    const out = await html();
+    expect(out).toContain("9 renewals are due to stop.");
+    expect(out).toContain("3 are in the store&#x27;s grace period; 1 web payment is late but still inside its 7 days.");
+    expect(out).toContain("The first pet new people chose with their 3 starting paws. Until app 2.2.4 Bo was selected for them. Only 3-paw pets can be picked.");
   });
 });
