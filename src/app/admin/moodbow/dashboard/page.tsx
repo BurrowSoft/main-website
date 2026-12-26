@@ -288,7 +288,7 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
             <HBars rows={plusFromPet} color="--s4" />
           </Card>
 
-          <Card title={`First-run steps (${words.title})`} sub={`How many new installs reached each step, in the order the first run goes. First check-in counts Save and Skip (${fmt(f.checkin_skip)} skipped). The starter pet pick comes after the account (see Starter pet picks). Installs, not people. ${platformNote}${note}`}
+          <Card title={`First-run steps (${words.title})`} sub={`How many new installs reached each step, in the order the first run goes. First check-in counts Save and Skip (${fmt(f.checkin_skip)} skipped). In the newest app versions people choose their pet first, before the check-in; in older ones, after the account (see Starter pet picks). Installs, not people. ${platformNote}${note}`}
                 src={<><code>funnel_daily</code>: <code>first_open</code> → <code>checkin_done</code> (of which <code>checkin_skip</code>) → <code>consent_shown</code> → <code>consent_continue</code> → <code>account_ok</code>.</>}
                 empty={nothing(...funnel.map(([, n]) => n))}
                 table={{ head: ["Step", "Installs"], rows: funnel }}>

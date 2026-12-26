@@ -651,7 +651,7 @@ describe("the app versions", () => {
   const names = (part: string) => [...part.matchAll(/background:var\((--s\d)\)"><\/i>([^<]+)<\/span>/g)].map((m) => `${m[2]} ${m[1]}`);
 
   it("the three newest have a colour of their own, a new one from its first install on, and the others are Older", async () => {
-    change = on(["2.2.6", 4000], ["2.2.5", 300], ["2.1.9", 2000], ["2.0.1", 1500], ["1.4.6", 900], ["9.0.0", 1]);
+    change = on(["2.2.4", 4000], ["2.2.3", 300], ["2.1.9", 2000], ["2.0.1", 1500], ["1.4.6", 900], ["9.0.0", 1]);
     const part = card(parts(await html("1")).picked, "App versions in use (today)");
     expect(names(part)).toEqual(["9.0 --s1", "2.2 --s2", "2.1 --s3", "Older --s4"]);
     const row = part.match(/<tr><td>Android<\/td>[\s\S]*?<\/tr>/)?.[0] ?? "";
@@ -694,5 +694,9 @@ describe("the dashboard's words", () => {
     expect(out).toContain("9 renewals are due to stop.");
     expect(out).toContain("3 are in the store&#x27;s grace period; 1 web payment is late but still inside its 7 days.");
     expect(out).toContain("The first pet new people chose with their 3 starting paws. Until app 2.2.4 Bo was selected for them. Only 3-paw pets can be picked.");
+  });
+
+  it("the first run says when people choose their pet, in the newest versions and in older ones", async () => {
+    expect(await html()).toContain("skipped). In the newest app versions people choose their pet first, before the check-in; in older ones, after the account (see Starter pet picks). Installs, not people.");
   });
 });
