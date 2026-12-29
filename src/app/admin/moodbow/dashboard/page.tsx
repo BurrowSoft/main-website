@@ -65,32 +65,31 @@ const md = (iso: string) => iso.slice(5, 10);
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const regions = new Intl.DisplayNames(["en"], { type: "region" });
 // A code that isn't one shows as itself: regions.of throws on it.
-const countryName = (c: string) => (c === "other" ? "Other" : c === "not set" ? "Not set" : /^([a-z]{2}|[0-9]{3})$/i.test(c) ? regions.of(c) ?? c : c);
+const countryName = (c: string) => (/^([a-z]{2}|[0-9]{3})$/i.test(c) ? regions.of(c) ?? c : c);
 
-// Top n by value, the rest folded into one "Other …" row.
-function topN(rows: [string, number][], n: number, otherLabel: (k: number) => string): [string, number][] {
-  const sorted = [...rows].sort((a, b) => b[1] - a[1]);
-  if (sorted.length <= n + 1) return sorted;
-  const rest = sorted.slice(n);
-  return [...sorted.slice(0, n), [otherLabel(rest.length), sum(rest.map((r) => r[1]))]];
-}
+// Every row, the biggest first, and by name where two are the same: no list of pets or countries has an "other" row (UX, 29 Dec).
+const ranked = (rows: [string, number][]) => [...rows].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "en"));
 
 function byPet(rows: { pet: string; n: number }[]): [string, number][] {
   const m = new Map<string, number>();
   rows.forEach((r) => m.set(r.pet, (m.get(r.pet) ?? 0) + r.n));
-  return [...m].map(([k, v]) => [petName(k), v]);
+  return ranked([...m].map(([k, v]) => [petName(k), v]));
 }
 
-// A country goes by its name only when the answer's list of all accounts names it too: those have `floor` accounts or more in all,
-// as the privacy text says. The ten biggest of them, then all the others in one row, then "Not set", which is no country.
+// Every country by its name, then the people whose country isn't known. Only the answer's list of all accounts says which ones
+// may be named: those with `floor` accounts or more in all, as the privacy text says. The people in the others are one row between
+// the two, named after what it is. Once that list names every country, there is no such row here either.
+const fewIn = (d: Dashboard) => `Countries with fewer than ${d.countries.floor} accounts`;
 function byCountry(d: Dashboard, all: { country: string; n: number }[]): [string, number][] {
-  const named = new Set(d.countries.countries.map((c) => c.country).filter((c) => c !== "other" && c !== "not set"));
-  const biggest = all.filter((c) => named.has(c.country)).sort((a, b) => b.n - a.n).slice(0, 10);
-  const notSet = all.filter((c) => c.country === "not set");
-  const row = (c: { country: string; n: number }): [string, number] => [countryName(c.country), c.n];
-  const others = sum(all.map((c) => c.n)) - sum([...biggest, ...notSet].map((c) => c.n));
-  const rest: [string, number][] = others > 0 ? [["Other countries", others]] : [];
-  return [...biggest.map(row), ...rest, ...notSet.map(row)];
+  const may = new Set(d.countries.countries.map((c) => c.country).filter((c) => c !== "other" && c !== "not set"));
+  const named = all.filter((c) => may.has(c.country)), unknown = all.filter((c) => c.country === "not set");
+  const total = (rows: { n: number }[]) => sum(rows.map((c) => c.n));
+  const few = total(all) - total(named) - total(unknown);
+  return [
+    ...ranked(named.map((c) => [countryName(c.country), c.n])),
+    ...(few > 0 ? [[fewIn(d), few] as [string, number]] : []),
+    ...unknown.map((c): [string, number] => ["Unknown", c.n]),
+  ];
 }
 
 // One per-pet counter as rows; only through PerPetKey, so a renamed counter fails the type check.
@@ -118,26 +117,26 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
   const earned = d.paws.per_day.map((x) => x.earned);
   const given = d.paws.per_day.map((x) => x.gifted);
   const spent = d.paws.per_day.map((x) => x.spent);
-  const owned = topN(byPet(d.pets.owned), 7, (k) => `Other ${k} pets`);
-  const starter = topN(byPet(d.pets.owned.filter((o) => o.how === "starter")), 6, (k) => `Other ${k} pets`);
+  const owned = byPet(d.pets.owned);
+  const starter = byPet(d.pets.owned.filter((o) => o.how === "starter"));
   // These came with the database's clock: without them in the answer, their tile and cards aren't there, and the words are
   // those of UTC days.
   const { clock, trials_started: started, trials } = d.people;
   const newFrom = d.people.new_countries && byCountry(d, d.people.new_countries);
-  const got = (how: GotHow, n: number) => d.pets.got && topN(byPet(d.pets.got.filter((g) => g.how === how)), n, (k) => `Other ${k} pets`);
-  const picks = got("starter", 6);
-  const bought = got("paws", 7);
+  const got = (how: GotHow) => d.pets.got && byPet(d.pets.got.filter((g) => g.how === how));
+  const picks = got("starter");
+  const bought = got("paws");
   const note = counterNote(range.from, clock);
   // And these after it: a card whose key isn't in the answer isn't there either.
   const activeFrom = d.activity.active_countries && byCountry(d, d.activity.active_countries);
-  const inUse = d.pets.in_use && topN(byPet(d.pets.in_use), 7, (k) => `Other ${k} pets`);
+  const inUse = d.pets.in_use && byPet(d.pets.in_use);
   const held = d.paws.held && balanceRows(d.paws.held);
   const plans: [string, number][] | undefined = trials && [["Yearly", trials.by_plan.yearly], ["Monthly", trials.by_plan.monthly], ["Web (plan not known)", trials.by_plan.other]];
   const stores: [string, number][] | undefined = trials && [["Google Play", trials.by_store.play], ["App Store", trials.by_store.apple], ["Web", trials.by_store.stripe]];
-  // The pets' rows are whole sums, so "Other" adds up before it's divided: one day shows them, more days a day's average.
+  // The pets' rows are whole sums, and the bars go by them: one day shows them, more days a day's average.
   const installs = (n: number) => (oneDay || range.days === "yesterday" ? fmt(n) : average(n / range.days));
-  const wanted = topN(perPet(d, "wanted"), 7, (k) => `Other ${k} pets`);
-  const plusFromPet = topN(perPet(d, "plus_started"), 5, () => "Other");
+  const wanted = perPet(d, "wanted");
+  const plusFromPet = perPet(d, "plus_started");
   const f = d.installs.funnel;
   const funnel: [string, number][] = [
     ["Opened the app", f.first_open], ["First check-in", f.checkin_done], ["Saw the consent", f.consent_shown],
@@ -152,12 +151,12 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
     .map((p) => [p === "android" ? "Android" : "iPhone", groups.map((g) =>
       sum(d.installs.versions.filter((v) => v.platform === p && (g === "Older" ? !top.includes(line(v.version)) : line(v.version) === g)).map((v) => v.n)))]);
   const verColors = ["--s1", "--s2", "--s3", "--s4"];
-  const countries: [string, number][] = d.countries.countries.map((c) => [countryName(c.country), c.n]);
+  const countries = byCountry(d, d.countries.countries);
   const balances = balanceRows(d.paws.balances);
   const platformNote = platform ? `${platform === "android" ? "Android" : "iPhone"} only.` : "All platforms.";
   // Cards fed by accounts or pet counters ignore the platform filter; say so plainly when one is set.
   const ignores = platform ? " Shows all platforms: this card ignores the platform filter." : "";
-  const small = ` Countries with fewer than ${d.countries.floor} accounts in all are in Other countries.`;
+  const small = (rows: [string, number][]) => (rows.some(([name]) => name === fewIn(d)) ? ` ${fewIn(d)} in all share one row, as our privacy text says.` : "");
   // A card with nothing to draw says so.
   const nothing = (...counts: number[]) => (sum(counts) > 0 ? undefined : words.nothing);
   const noRows = (rows: [string, number][]) => (rows.length > 0 ? undefined : "Nothing so far.");
@@ -186,7 +185,7 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
           </Card>
 
           {newFrom && (
-            <Card title={`Where new people are (${words.title})`} sub={`New people by the country in their account.${ignores}${small}`}
+            <Card title={`Where new people are (${words.title})`} sub={`New people by the country in their account.${ignores}${small(newFrom)}`}
                   src={<><code>profiles.country</code>, by <code>auth.users.created_at</code>.</>}
                   empty={nothing(...newFrom.map(([, n]) => n))}
                   table={{ head: ["Country", "People"], rows: newFrom }}>
@@ -203,7 +202,7 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
           </Card>
 
           {activeFrom && (
-            <Card title={`Where active people are (${words.title})`} sub={`People who saved a check-in, by the country in their account.${ignores}${small}`}
+            <Card title={`Where active people are (${words.title})`} sub={`People who saved a check-in, by the country in their account.${ignores}${small(activeFrom)}`}
                   src={<><code>check_ins.created_at</code>, <code>profiles.country</code>.</>}
                   empty={nothing(...activeFrom.map(([, n]) => n))}
                   table={{ head: ["Country", "People"], rows: activeFrom }}>
@@ -360,7 +359,7 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
             <HBars rows={balances} color="--s1" />
           </Card>
 
-          <Card title="Where people are, all accounts" sub={`From the country in each account (the phone's region when it was made, or what the person set in Me). Any country with fewer than ${d.countries.floor} people is in Other.${ignores}`}
+          <Card title="Where people are, all accounts" sub={`From the country in each account (the phone's region when it was made, or what the person set in Me).${ignores}${small(countries)}`}
                 src={<><code>profiles.country</code>, counts only, floor {d.countries.floor}.</>}
                 empty={noRows(countries)}
                 table={{ head: ["Country", "People"], rows: countries }}>

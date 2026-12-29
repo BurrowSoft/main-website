@@ -75,6 +75,10 @@
 .track { display: flex; align-items: center; border-left: 1px solid var(--axis); }
 .track i { flex: none; min-width: 2px; height: 16px; border-radius: 0 4px 4px 0; }
 .val { margin-left: 6px; color: var(--ink); }
+/* More than 12 rows (charts.tsx): two columns of at least 240px each, or one in a narrow card. */
+.many { columns: 2 240px; column-gap: 16px; }
+.many .bar { min-height: 20px; break-inside: avoid; }
+.many .track i { height: 12px; }
 .segs { display: flex; gap: 2px; }
 .seg { container: seg / inline-size; flex: 0 1 0; min-width: 0; padding: 6px 0; }
 .seg i { height: 22px; line-height: 22px; }

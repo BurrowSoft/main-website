@@ -26,23 +26,29 @@ function weeks(from: string, to: string): string[] {
   return out;
 }
 
-const PETS = ["bo", "monkey", "shiba", "capybara", "mangotree", "kuma", "penguin", "chick", "moon", "mochi", "hamster", "fen"];
-// Where people are: more than a card has rows for. The last three have few accounts in all: the list of those, below, doesn't
-// name them.
-const COUNTRIES = ["BR", "US", "ID", "VN", "DE", "not set", "IN", "MX", "FR", "ES", "JP", "GB", "PH", "IT", "PL", "KE", "CA"];
+const PETS = [
+  "bo", "monkey", "shiba", "capybara", "mangotree", "kuma", "penguin", "chick", "moon", "mochi", "hamster", "fen", "sunface", "momo",
+  "tama", "siamese", "miso", "pip", "sage", "lumi", "ghost", "sprout", "truffle", "biscuit", "hen", "pico", "arco",
+];
+// Where people are. The last three have few accounts in all: the list of those, below, doesn't name them.
+const COUNTRIES = [
+  "BR", "US", "ID", "VN", "DE", "not set", "IN", "MX", "FR", "ES", "JP", "GB", "PH", "IT", "CA", "AU", "NL", "PT", "TR", "KR", "AR",
+  "CO", "PL", "CL", "MY", "PE", "ZA", "SE", "EG", "CZ", "RO", "AT", "CH", "NG", "SG", "KE", "NZ", "IS",
+];
 
-// So many over the rows, each in one of them: a quarter of those left in each row, and what's left after that in the last.
-function split(all: number, into: number): number[] {
+// So many over the rows, each in one of them: a part of those left in each row (a quarter, say), and what's left after that in
+// the last.
+function split(all: number, into: number, part = 4): number[] {
   let left = all;
   return Array.from({ length: into }, (_, i) => {
-    const n = i < into - 1 ? Math.ceil(left / 4) : left;
+    const n = i < into - 1 ? Math.ceil(left / part) : left;
     left -= n;
     return n;
   });
 }
 
 function inCountries(people: number): { country: string; n: number }[] {
-  const parts = split(people, COUNTRIES.length);
+  const parts = split(people, COUNTRIES.length, 8);
   return COUNTRIES.map((country, i) => ({ country, n: parts[i] ?? 0 })).filter((c) => c.n > 0).sort((a, b) => b.n - a.n);
 }
 
@@ -56,10 +62,10 @@ export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
 
   const perPet: PerPet[] = PETS.map((pet, i) => ({
     pet,
-    wanted: int(0, 40 - i * 3),
-    plus_started: int(0, 6 - Math.floor(i / 2)),
-    looked_at: int(20, 160 - i * 10),
-    chose: int(0, 30 - i * 2),
+    wanted: int(0, Math.max(6, 40 - i * 3)),
+    plus_started: int(0, Math.max(1, 6 - Math.floor(i / 2))),
+    looked_at: int(20, Math.max(40, 160 - i * 10)),
+    chose: int(0, Math.max(4, 30 - i * 2)),
     hidden: int(0, 4),
     shown: int(0, 3),
   }));
@@ -91,7 +97,7 @@ export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
         { pet: "bo", how: "legacy", n: 1310 },
         { pet: "bo", how: "starter", n: 402 },
         ...PETS.slice(1).flatMap((pet, i) => [
-          { pet, how: "paws" as const, n: int(10, 220 - i * 15) },
+          { pet, how: "paws" as const, n: int(10, Math.max(30, 220 - i * 15)) },
           ...(i < 4 ? [{ pet, how: "starter" as const, n: int(20, 140 - i * 25) }] : []),
         ]),
       ],
@@ -121,7 +127,7 @@ export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
     },
     countries: {
       countries: [
-        { country: "TH", n: 820 },
+        { country: "TH", n: 520 },
         { country: "BR", n: 410 },
         { country: "US", n: 360 },
         { country: "ID", n: 240 },
@@ -130,11 +136,32 @@ export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
         { country: "FR", n: 61 },
         { country: "ES", n: 40 },
         { country: "IN", n: 30 },
+        { country: "CA", n: 31 },
+        { country: "AU", n: 28 },
         { country: "MX", n: 26 },
+        { country: "NL", n: 25 },
+        { country: "PT", n: 23 },
+        { country: "TR", n: 21 },
         { country: "JP", n: 20 },
+        { country: "KR", n: 20 },
+        { country: "AR", n: 18 },
+        { country: "CO", n: 17 },
+        { country: "PL", n: 15 },
         { country: "GB", n: 14 },
+        { country: "CL", n: 13 },
+        { country: "MY", n: 12 },
+        { country: "PE", n: 11 },
+        { country: "ZA", n: 10 },
         { country: "PH", n: 9 },
+        { country: "SE", n: 9 },
+        { country: "EG", n: 8 },
+        { country: "CZ", n: 8 },
+        { country: "RO", n: 7 },
+        { country: "AT", n: 7 },
         { country: "IT", n: 6 },
+        { country: "CH", n: 6 },
+        { country: "NG", n: 6 },
+        { country: "SG", n: 5 },
         { country: "not set", n: 120 },
         { country: "other", n: 18 },
       ],
@@ -163,12 +190,12 @@ export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
   const active = Math.min(2200, Math.max(...perDay) + 90 * (ds.length - 1));
   const [none = 0, to3 = 0, to6 = 0, to10 = 0, to13 = 0, more = 0] = split(active, 6);
   // One install for each person active on a day, with one pet on its screen.
-  const onScreen = split(perDay.reduce((a, b) => a + b, 0), PETS.length);
+  const onScreen = split(perDay.reduce((a, b) => a + b, 0), PETS.length, 6);
   return {
     ...d,
     people: { ...d.people, clock: { offset_min: 540, from }, new_countries, trials_started, trials },
     activity: { ...d.activity, active_countries: inCountries(active) },
-    pets: { ...d.pets, got, in_use: PETS.map((pet, i) => ({ pet, n: onScreen[i] ?? 0 })) },
+    pets: { ...d.pets, got, in_use: PETS.map((pet, i) => ({ pet, n: onScreen[i] ?? 0 })).filter((p) => p.n > 0) },
     paws: { ...d.paws, held: { "0": none, "1-3": to3, "4-6": to6, "7-10": to10, "11-13": to13, "14+": more } },
   };
 }
