@@ -5,7 +5,8 @@
 // Hover text is a data-tip attribute; tip.tsx shows it. CSP: the admin middleware's style-src has 'unsafe-inline',
 // so the few style={} attributes here are allowed; no script is inline.
 import type { ReactNode } from "react";
-import { counted } from "@/lib/admin/dashboard/words";
+import { BACK_AFTER, type ComeBack } from "@/lib/admin/dashboard/contract";
+import { cameBack, counted } from "@/lib/admin/dashboard/words";
 import s from "./dashboard.module.css";
 
 export const fmt = (n: number) => n.toLocaleString("en-US");
@@ -139,6 +140,38 @@ export function HBars({ rows, color = "--s1", colors, show = fmt }: { rows: [str
           </span>
         </div>
       ))}
+    </div>
+  );
+}
+
+// The new people who came back: a table, not a drawing, with a row for each day, the newest first, and the average of all of
+// them under it (one day has none: it would say the same twice). More than a month: the days before the last 30 are behind one
+// closed line, in the same columns.
+export function BackTable({ days }: { days: ComeBack[] }) {
+  const rows = [...days].reverse();
+  const shown = rows.length > 31 ? rows.slice(0, 30) : rows, before = rows.slice(shown.length);
+  const cell = (of: ComeBack[], after: (typeof BACK_AFTER)[number], average = false) => {
+    const back = cameBack(of, after);
+    if (back === null) return <td key={after}>–</td>;
+    if (back === "too early") return <td key={after} className={s.early}>too early</td>;
+    return <td key={after}>{average ? back.share : `${fmt(back.n)} (${back.share})`}</td>;
+  };
+  const table = (name: string, part: ComeBack[], average: boolean) => (
+    <table className={s.back} aria-label={name}>
+      <thead><tr><th scope="col">Day</th><th scope="col">New</th>{BACK_AFTER.map((n) => <th key={n} scope="col">{`${counted(n, "day", "days")} later`}</th>)}</tr></thead>
+      <tbody>{part.map((d) => <tr key={d.day}><th scope="row">{d.day.slice(5)}</th><td>{fmt(d.new_users)}</td>{BACK_AFTER.map((n) => cell([d], n))}</tr>)}</tbody>
+      {average && <tfoot><tr><th scope="row" colSpan={2}>Average</th>{BACK_AFTER.map((n) => cell(rows, n, true))}</tr></tfoot>}
+    </table>
+  );
+  return (
+    <div className={s.chart} data-chart>
+      {table("New people who came back, by day", shown, rows.length > 1)}
+      {before.length > 0 && (
+        <details className={s.before}>
+          <summary>{`The ${counted(before.length, "day", "days")} before`}</summary>
+          {table("The days before", before, false)}
+        </details>
+      )}
     </div>
   );
 }

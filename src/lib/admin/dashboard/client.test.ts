@@ -1,7 +1,7 @@
 // The dashboard client, server to server, against a fake function; plus the contract check and the fixtures.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadDashboard, loadRange, remembered } from "./client";
-import { type DashRequest, dashRequest, isDashboard, offsetOf, platformOf, rangeOf } from "./contract";
+import { BACK_AFTER, type DashRequest, dashRequest, isDashboard, offsetOf, platformOf, rangeOf } from "./contract";
 import { dashboardFixture } from "./fixtures";
 
 const KEY = "k".repeat(40);
@@ -228,14 +228,16 @@ describe("the contract helpers", () => {
     for (const bad of [{ got: null }, { got: {} }, { got: [{ pet: "bo", how: "legacy", n: 1 }] }, { got: [{ pet: "bo", how: "paws" }] }, { got: [{ how: "paws", n: 1 }] }]) expect(pets(bad), JSON.stringify(bad)).toBe(false);
   });
 
-  it("the four keys that came after it: each can be missing by itself, but is of the right type when it's there", () => {
+  it("the five keys that came after it: each can be missing by itself, but is of the right type when it's there", () => {
     const f = dashboardFixture(REQ);
     const by_plan = { yearly: 1, monthly: 2, other: 3 }, by_store = { play: 1, apple: 2, stripe: 3 };
     const held = { "0": 1, "1-3": 2, "4-6": 3, "7-10": 4, "11-13": 5, "14+": 6 };
+    const back = { day: "2026-12-24", new_users: 5, old_enough_1d: 5, came_back_1d: 2, old_enough_3d: 0, came_back_3d: 0, old_enough_7d: 0, came_back_7d: 0 };
     const KEYS: ["people" | "activity" | "pets" | "paws", string, unknown[], unknown[]][] = [
       ["people", "trials", [{ by_plan, by_store }],
         [null, 3, [], {}, { by_plan }, { by_store }, { by_plan: { yearly: 1, monthly: 2 }, by_store }, { by_plan: { ...by_plan, other: "3" }, by_store }, { by_plan, by_store: { play: 1, apple: 2 } }, { by_plan, by_store: { ...by_store, stripe: null } }]],
       ["activity", "active_countries", [[], [{ country: "not set", n: 1 }]], [null, {}, 3, [{ country: "BR" }], [{ country: 1, n: 1 }], [{ country: "BR", n: "1" }]]],
+      ["activity", "came_back", [[], [back]], [null, {}, 3, [{ ...back, day: "24 Dec" }], [{ ...back, new_users: "5" }], [{ ...back, old_enough_3d: null }], [{ ...back, came_back_7d: undefined }], [{ day: back.day, new_users: 5 }]]],
       ["pets", "in_use", [[], [{ pet: "bo", n: 1 }]], [null, {}, 3, [{ pet: "bo" }], [{ n: 1 }], [{ pet: "bo", n: "1" }]]],
       // The six groups only: the four older ones were never in it.
       ["paws", "held", [held], [null, [], {}, { ...held, "14+": "6" }, { ...held, "50+": 1 }, { "0": 1, "1-3": 2 }, { "0": 1, "1-9": 2, "10-49": 3, "50+": 4 }]],
@@ -265,6 +267,16 @@ describe("the contract helpers", () => {
         expect(active, at).toBeGreaterThanOrEqual(Math.max(...perDay));
         expect(active, at).toBeLessThanOrEqual(sum(perDay));
         for (const n of [...Object.values(people.trials!.by_plan), ...Object.values(people.trials!.by_store), ...Object.values(paws.held!), ...pets.in_use!.map((x) => x.n)]) expect(n >= 0 && Number.isInteger(n), `${at} ${n}`).toBe(true);
+        // Who came back: a row for each day, of no more people than joined on it; nobody counts before they're old enough.
+        expect(activity.came_back!.map((b) => b.day), at).toEqual(people.new_per_day.map((x) => x.day));
+        activity.came_back!.forEach((b, i) => {
+          const joined = people.new_per_day[i]!;
+          expect(b.new_users, at).toBeLessThanOrEqual(joined.guest + joined.email);
+          for (const n of BACK_AFTER) {
+            const old = b[`old_enough_${n}d` as const], back = b[`came_back_${n}d` as const];
+            expect(Number.isInteger(back) && 0 <= back && back <= old && old <= b.new_users, `${at} ${b.day} ${n}`).toBe(true);
+          }
+        });
       }
     }
   });

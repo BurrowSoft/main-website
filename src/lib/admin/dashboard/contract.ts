@@ -3,8 +3,8 @@
 //   Request:  {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "platform"?: "android" | "ios"}, no other key;
 //             from <= to, at most 120 days counting both ends. No platform = all platforms (never null).
 //   Answer:   200 {people, activity, plus, pets, paws, installs, countries}; else {"error": <code>}.
-// The keys with a ? came later, in two migrations: clock, new_countries, trials_started and got first, then trials,
-// active_countries, in_use and held. Without one the page leaves out what it draws, with no zero in its place.
+// The keys with a ? came later, in three migrations: clock, new_countries, trials_started and got first, then trials,
+// active_countries, in_use and held, then came_back. Without one the page leaves out what it draws, with no zero in its place.
 
 export const PLATFORMS = ["android", "ios"] as const;
 export type Platform = (typeof PLATFORMS)[number];
@@ -24,12 +24,19 @@ export type People = {
   // The same ones by the plan and the store in their row now: each of the two adds up to trials_started.
   trials?: Pick<Plus, "by_plan" | "by_store">;
 };
+// The people who joined on a day, and how many of them used Moodbow again exactly 1, 3 and 7 of their own days later: made or
+// changed a check-in or an entry, or wrote to their pet. old_enough: those whose day that is has ended; came_back counts only
+// them. Those who asked to be left out of come-back totals are in none of it, so new_users can be under new_per_day's.
+export const BACK_AFTER = [1, 3, 7] as const;
+export type BackAfter = (typeof BACK_AFTER)[number];
+export type ComeBack = { day: string; new_users: number } & Record<`old_enough_${BackAfter}d` | `came_back_${BackAfter}d`, number>;
 export type Activity = {
   active_per_day: { day: string; n: number }[];
   // The people active in the range, each once however many days, by country as in new_countries.
   active_countries?: { country: string; n: number }[];
   // Weeks start on Monday; the first week is counted whole even when `from` falls mid-week.
   per_week: { week: string; active: number; returning: number }[];
+  came_back?: ComeBack[];
 };
 export type Plus = {
   plus_now: number;
@@ -114,6 +121,7 @@ const onlyNums = (o: unknown, keys: readonly string[]) => nums(o, keys) && Objec
 const rows = (a: unknown, check: (r: Record<string, unknown>) => boolean) => Array.isArray(a) && a.every((r) => isObj(r) && check(r));
 const isClock = (v: unknown) => isObj(v) && isNum(v.offset_min) && (v.from === null || isDay(v.from));
 const isPlansAndStores = (v: unknown) => isObj(v) && nums(v.by_plan, ["yearly", "monthly", "other"]) && nums(v.by_store, ["play", "apple", "stripe"]);
+const BACK_KEYS = ["new_users", ...BACK_AFTER.flatMap((n) => [`old_enough_${n}d`, `came_back_${n}d`])];
 
 export function isDashboard(v: unknown): v is Dashboard {
   if (!isObj(v)) return false;
@@ -131,6 +139,7 @@ export function isDashboard(v: unknown): v is Dashboard {
     rows(activity.active_per_day, (r) => isDay(r.day) && isNum(r.n)) &&
     rows(activity.per_week, (r) => isDay(r.week) && isNum(r.active) && isNum(r.returning)) &&
     (activity.active_countries === undefined || rows(activity.active_countries, (r) => isStr(r.country) && isNum(r.n))) &&
+    (activity.came_back === undefined || rows(activity.came_back, (r) => isDay(r.day) && nums(r, BACK_KEYS))) &&
     nums(plus, ["plus_now", "trialing", "pending_cancel", "in_store_grace", "web_past_due"]) &&
     isPlansAndStores(plus) &&
     isObj(pets) &&

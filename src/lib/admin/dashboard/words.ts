@@ -1,6 +1,6 @@
 // The page's words for a range: "today", "yesterday" or "last N days", never "1 days"; and which hours its days are by
 // the reader's clock.
-import { BALANCE_BANDS, type Clock, OLD_BALANCE_BANDS, type Paws, type Range, offsetOf } from "./contract";
+import { BALANCE_BANDS, type BackAfter, type Clock, type ComeBack, OLD_BALANCE_BANDS, type Paws, type Range, offsetOf } from "./contract";
 
 export function rangeWords(days: Range["days"]): { filter: string; title: string; nothing: string } {
   if (days === 1) return { filter: "Today", title: "today", nothing: "Nothing so far today." };
@@ -22,6 +22,25 @@ export function balanceRows(balances: Paws["balances"]): [string, number][] {
 export function average(n: number): string {
   const words = n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return n > 0 && words === "0.0" ? "<0.1" : words;
+}
+
+// A part of a whole, in whole percent. One too small for that is "<1%": "0%" would say there was none.
+export function share(part: number, whole: number): string {
+  const percent = Math.round((100 * part) / whole);
+  return part > 0 && percent === 0 ? "<1%" : `${percent}%`;
+}
+
+// How many of the people who joined on these days came back so many days later, or that it's too early to know, never a 0 for
+// that. A day is known once its people are all old enough, so its number stays; more days count together those that are known,
+// everyone in them once. null: nobody joined, so there's nothing to know.
+export function cameBack(days: ComeBack[], after: BackAfter): { n: number; share: string } | "too early" | null {
+  const joined = days.filter((d) => d.new_users > 0);
+  if (joined.length === 0) return null;
+  const known = joined.filter((d) => d[`old_enough_${after}d` as const] === d.new_users);
+  if (known.length === 0) return "too early";
+  const total = (count: (d: ComeBack) => number) => known.reduce((a, d) => a + count(d), 0);
+  const n = total((d) => d[`came_back_${after}d` as const]);
+  return { n, share: share(n, total((d) => d.new_users)) };
 }
 
 const DAY_MS = 86_400_000;

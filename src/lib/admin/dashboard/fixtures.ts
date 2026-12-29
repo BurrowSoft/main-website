@@ -1,6 +1,6 @@
 // Made-up totals for walking the page with no keys (ADMIN_SUGGESTIONS_FIXTURES=1, never on Production). The same
 // request always gives the same numbers. Nothing here is real data.
-import type { DashRequest, Dashboard, PerPet } from "./contract";
+import type { BackAfter, ComeBack, DashRequest, Dashboard, PerPet } from "./contract";
 
 // A small fixed-seed generator, so the numbers are stable between renders and tests.
 function rng(seed: number) {
@@ -189,12 +189,23 @@ export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
   const perDay = d.activity.active_per_day.map((x) => x.n);
   const active = Math.min(2200, Math.max(...perDay) + 90 * (ds.length - 1));
   const [none = 0, to3 = 0, to6 = 0, to10 = 0, to13 = 0, more = 0] = split(active, 6);
+  // The new people of each day but the few left out, and how many came back: fewer the later. A day that ends today by the
+  // owner's clock has ended already for some of them, who live further east.
+  const came_back = d.people.new_per_day.map(({ day, guest, email }, i): ComeBack => {
+    const ago = ds.length - 1 - i, new_users = guest + email - (i % 5 === 3 ? 1 : 0);
+    const old = (after: BackAfter) => (ago > after ? new_users : ago === after ? Math.floor(new_users / 3) : 0);
+    const back = (after: BackAfter, lo: number, hi: number) => Math.round((old(after) * int(lo, hi)) / 100);
+    return {
+      day, new_users, old_enough_1d: old(1), came_back_1d: back(1, 18, 42), old_enough_3d: old(3), came_back_3d: back(3, 10, 28),
+      old_enough_7d: old(7), came_back_7d: back(7, 0, 18),
+    };
+  });
   // One install for each person active on a day, with one pet on its screen.
   const onScreen = split(perDay.reduce((a, b) => a + b, 0), PETS.length, 6);
   return {
     ...d,
     people: { ...d.people, clock: { offset_min: 540, from }, new_countries, trials_started, trials },
-    activity: { ...d.activity, active_countries: inCountries(active) },
+    activity: { ...d.activity, active_countries: inCountries(active), came_back },
     pets: { ...d.pets, got, in_use: PETS.map((pet, i) => ({ pet, n: onScreen[i] ?? 0 })).filter((p) => p.n > 0) },
     paws: { ...d.paws, held: { "0": none, "1-3": to3, "4-6": to6, "7-10": to10, "11-13": to13, "14+": more } },
   };
