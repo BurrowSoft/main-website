@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { remembered } from "@/lib/admin/dashboard/client";
 import type { Clock, DashRequest, Dashboard } from "@/lib/admin/dashboard/contract";
 import { dashboardFixture } from "@/lib/admin/dashboard/fixtures";
+import { PET_NAMES } from "@/lib/admin/dashboard/pets";
 import DashboardPage from "./page";
 
 vi.mock("next/navigation", () => ({ redirect: () => { throw new Error("redirected"); } }));
@@ -359,7 +360,9 @@ describe("with the owner's day", () => {
   const numbers = (people: Partial<Dashboard["people"]>, got: Dashboard["pets"]["got"] = []) => (d: Dashboard): Dashboard => ({ ...d, people: { ...d.people, ...people }, pets: { ...d.pets, got } });
   // The answer's list of all accounts with only these rows in it, and the one for the countries under the floor.
   const naming = (rows: string[], floor = 5) => (d: Dashboard): Dashboard => ({ ...d, countries: { countries: [...rows.map((country) => ({ country, n: 900 })), { country: "other", n: 4 }], floor } });
-  const SMALL = " Countries with fewer than 5 accounts in all are in Other countries.";
+  const SMALL = " Countries with fewer than 5 accounts in all share one row, as our privacy text says.";
+  // A card's table, its rows as "name: number" too.
+  const table = (part: string) => [...part.matchAll(/<tr><td>([^<]*)<\/td><td[^>]*>([^<]*)<\/td><\/tr>/g)].map((m) => `${m[1]}: ${m[2]}`);
 
   it("the free trials, and what people got: starter picks and pets with paws each in their own card, the most first", async () => {
     change = numbers({ trials_started: 1234 }, [{ pet: "bo", how: "starter", n: 4 }, { pet: "mangotree", how: "paws", n: 5 }, { pet: "moon", how: "paws", n: 12 }, { pet: "moon", how: "starter", n: 9 }]);
@@ -374,7 +377,7 @@ describe("with the owner's day", () => {
 
   describe("where new people are", () => {
     const CODES = ["BR", "US", "ID", "VN", "DE", "IN", "MX", "FR", "ES", "JP", "GB", "PH", "IT", "PL", "KE", "CA", "NL"];
-    const TEN = ["Brazil: 100", "United States: 95", "Indonesia: 90", "Vietnam: 85", "Germany: 80", "India: 75", "Mexico: 70", "France: 65", "Spain: 60", "Japan: 55"];
+    const ROWS = ["Brazil: 100", "United States: 95", "Indonesia: 90", "Vietnam: 85", "Germany: 80", "India: 75", "Mexico: 70", "France: 65", "Spain: 60", "Japan: 55", "United Kingdom: 50", "Philippines: 45", "Italy: 40", "Poland: 35", "Kenya: 30", "Canada: 25", "Netherlands: 20"];
     // The first `count` of them, the biggest with 100 people and each next one with 5 fewer.
     const countries = (count: number) => CODES.slice(0, count).map((country, i) => ({ country, n: 100 - 5 * i }));
     const drawn = async (new_countries: { country: string; n: number }[], named = [...CODES, "not set"]) => {
@@ -382,20 +385,25 @@ describe("with the owner's day", () => {
       return card(parts(await html("7")).picked, "Where new people are (last 7 days)");
     };
 
-    it("seventeen countries: the ten biggest, and the others together", async () => {
-      const part = await drawn(countries(17));
-      expect(text(part)).toBe(`New people by the country in their account.${SMALL}`);
-      expect(tips(part)).toEqual([...TEN, "Other countries: 245"]);
+    it("seventeen countries: each one with its number, the biggest first, in the chart and in the table", async () => {
+      const part = await drawn(countries(17).reverse());
+      expect(text(part)).toBe("New people by the country in their account.");
+      expect(tips(part)).toEqual(ROWS);
+      expect(table(part)).toEqual(ROWS);
     });
 
-    it("eleven: the last one is in that row too, and with ten there's no such row", async () => {
-      expect(tips(await drawn(countries(11)))).toEqual([...TEN, "Other countries: 50"]);
-      expect(tips(await drawn(countries(10)))).toEqual(TEN);
+    it("two hundred: none of them is left out or added up", async () => {
+      const lands = Array.from({ length: 200 }, (_, i) => ({ country: `Land ${1000 + i}`, n: 200 - i }));
+      expect(tips(await drawn(lands, lands.map((c) => c.country)))).toEqual(lands.map((c) => `${c.country}: ${c.n}`));
     });
 
-    it("not set is no country: it's after them, and not one of the ten or the others, in the list of all accounts or not", async () => {
-      expect(tips(await drawn([{ country: "not set", n: 300 }, ...countries(17)]))).toEqual([...TEN, "Other countries: 245", "Not set: 300"]);
-      expect(tips(await drawn([...countries(2), { country: "not set", n: 1 }], CODES))).toEqual([...TEN.slice(0, 2), "Not set: 1"]);
+    it("as many people in two countries: by name", async () => {
+      expect(tips(await drawn(["VN", "BR", "US", "DE"].map((country) => ({ country, n: country === "US" ? 9 : 4 }))))).toEqual(["United States: 9", "Brazil: 4", "Germany: 4", "Vietnam: 4"]);
+    });
+
+    it("the people whose country isn't known are after all countries, in the list of all accounts or not", async () => {
+      expect(tips(await drawn([{ country: "not set", n: 300 }, ...countries(17)]))).toEqual([...ROWS, "Unknown: 300"]);
+      expect(tips(await drawn([...countries(2), { country: "not set", n: 1 }], CODES))).toEqual([...ROWS.slice(0, 2), "Unknown: 1"]);
     });
 
     it("a code that isn't one is shown as it is, and the page still draws", async () => {
@@ -403,7 +411,7 @@ describe("with the owner's day", () => {
       expect(tips(await drawn([{ country: "BR", n: 3 }, { country: "419", n: 2 }, { country: "Zz9", n: 1 }], ["BR", "419", "Zz9"]))).toEqual(["Brazil: 3", "Latin America: 2", "Zz9: 1"]);
     });
 
-    it("few accounts in all: in Other countries on both cards, and nowhere on the page by name or code, whatever its number", async () => {
+    it("few accounts in all: one row named after that on both cards, and nowhere on the page by name or code, whatever its number", async () => {
       // Brazil and Vietnam have enough accounts; the United States (95) and Indonesia (90) don't.
       const people = [...countries(4), { country: "not set", n: 7 }];
       change = (d) => naming(["BR", "VN"], 8)({ ...d, people: { ...d.people, new_countries: people }, activity: { ...d.activity, active_countries: people } });
@@ -411,14 +419,61 @@ describe("with the owner's day", () => {
         const out = await html(days);
         for (const title of [`Where new people are (${when})`, `Where active people are (${when})`]) {
           const part = card(out, title);
-          expect(tips(part), title).toEqual(["Brazil: 100", "Vietnam: 85", "Other countries: 185", "Not set: 7"]);
-          expect([...part.matchAll(/<tr><td>([^<]*)<\/td><td[^>]*>([^<]*)<\/td><\/tr>/g)].map((m) => `${m[1]}: ${m[2]}`), title).toEqual(tips(part));
-          expect(text(part)?.endsWith(" Countries with fewer than 8 accounts in all are in Other countries."), title).toBe(true);
+          expect(tips(part), title).toEqual(["Brazil: 100", "Vietnam: 85", "Countries with fewer than 8 accounts: 185", "Unknown: 7"]);
+          expect(table(part), title).toEqual(tips(part));
+          expect(text(part)?.endsWith(" Countries with fewer than 8 accounts in all share one row, as our privacy text says."), title).toBe(true);
         }
         expect(out, days).toContain("Vietnam");
         expect(out, days).not.toMatch(/United States|Indonesia|\b(?:US|ID)\b/);
       }
     });
+
+    it("once the list of all accounts names every country, all three cards do, with no such row and no word about it", async () => {
+      const people = [...countries(17), { country: "not set", n: 7 }];
+      change = (d) => ({ ...d, people: { ...d.people, new_countries: people }, activity: { ...d.activity, active_countries: people }, countries: { countries: people, floor: 1 } });
+      const out = await html("7");
+      for (const title of ["Where new people are (last 7 days)", "Where active people are (last 7 days)", "Where people are, all accounts"]) expect(tips(card(out, title)), title).toEqual([...ROWS, "Unknown: 7"]);
+      expect(out).not.toContain("Countries with fewer than");
+    });
+  });
+
+  it("where people are, all accounts: every country in the answer, then the ones with few accounts, then the unknown ones", async () => {
+    change = (d) => ({ ...d, countries: { countries: [{ country: "not set", n: 120 }, { country: "BR", n: 40 }, { country: "SE", n: 9 }, { country: "PH", n: 9 }, { country: "other", n: 18 }], floor: 5 } });
+    const part = card(parts(await html("1")).now, "Where people are, all accounts");
+    expect(tips(part)).toEqual(["Brazil: 40", "Philippines: 9", "Sweden: 9", "Countries with fewer than 5 accounts: 18", "Unknown: 120"]);
+    expect(table(part)).toEqual(tips(part));
+    expect(text(part)).toBe(`From the country in each account (the phone&#x27;s region when it was made, or what the person set in Me).${SMALL}`);
+  });
+
+  it("every pet has its row on each card of pets, the biggest first, and those with the same number by name", async () => {
+    const pets = Object.keys(PET_NAMES), names = Object.values(PET_NAMES);
+    expect(pets.length).toBeGreaterThan(20);
+    // The first one has the most, and all the others have the same number.
+    const most = (i: number) => (i === 0 ? 20 : 5);
+    const rows = [`${names[0]}: 20`, ...names.slice(1).sort((a, b) => a.localeCompare(b, "en")).map((name) => `${name}: 5`)];
+    change = (d) => ({
+      ...d,
+      pets: {
+        owned: pets.map((pet, i) => ({ pet, how: "starter", n: most(i) })),
+        got: (["starter", "paws"] as const).flatMap((how) => pets.map((pet, i) => ({ pet, how, n: most(i) }))),
+        in_use: pets.map((pet, i) => ({ pet, n: most(i) })),
+        per_pet: pets.map((pet, i) => ({ pet, wanted: most(i), plus_started: most(i), looked_at: 0, chose: 0, hidden: 0, shown: 0 })),
+      },
+    });
+    const out = await html("1");
+    for (const title of ["Starter pet picks (today)", "Pets people got with paws (today)", "Pets in use (today)", "Pets people want (today)", "Plus started from a pet (today)", "Pets owned, all so far", "Starter pet picks, all so far"]) {
+      expect(tips(card(out, title)), title).toEqual(rows);
+      expect(table(card(out, title)), title).toEqual(rows);
+    }
+  });
+
+  it("no row of pets or countries is an other one, for every range, before the clock and with it", async () => {
+    for (const clock of [false, true]) for (const days of ["1", "yesterday", "3", "7", "30", "90"]) {
+      ownerDay = clock;
+      const rows = tips(await html(days));
+      expect(rows.length, days).toBeGreaterThan(50);
+      expect(rows.filter((row) => /^other/i.test(row ?? "")), days).toEqual([]);
+    }
   });
 
   it.each([
@@ -439,6 +494,9 @@ describe("with the owner's day", () => {
   const LATER = (when: string) => [`Where active people are (${when})`, `Pets in use${when.startsWith("last") ? " per day" : ""} (${when})`, `Paws active people hold (${when})`, `Free trials started (${when}), by plan`, `Free trials started (${when}), by store`];
 
   it("with a platform picked, the new cards say they show all of them", async () => {
+    // One country more than the list of all accounts names.
+    const people = [{ country: "BR", n: 3 }, { country: "KE", n: 1 }];
+    change = (d) => ({ ...d, people: { ...d.people, new_countries: people }, activity: { ...d.activity, active_countries: people } });
     const { picked } = parts(await html("1", "ios"));
     for (const title of [...NEW("today"), ...LATER("today")]) {
       const end = title.startsWith("Where ") ? SMALL : "";
@@ -518,7 +576,7 @@ describe("with the owner's day", () => {
       change = allFour([{ pet: "bo", n: 21 }, { pet: "moon", n: 1400 }]);
       const { picked } = parts(await html(days));
       expect(LATER(when).map((title) => [text(card(picked, title)), tips(card(picked, title))])).toEqual([
-        [`People who saved a check-in, by the country in their account.${SMALL}`, ["United States: 1,002", "Brazil: 9", "Not set: 30"]],
+        ["People who saved a check-in, by the country in their account.", ["United States: 1,002", "Brazil: 9", "Unknown: 30"]],
         [inUse, pets],
         [held, ["0 paws: 7", "1–3: 6", "4–6: 5", "7–10: 4", "11–13: 3", "14 or more: 2"]],
         ["Each person&#x27;s first free week, by the plan they are on now. Plus bought without a free week isn&#x27;t in it: we don&#x27;t store when it began.", ["Yearly: 3", "Monthly: 2", "Web (plan not known): 1"]],
@@ -528,21 +586,21 @@ describe("with the owner's day", () => {
       expect(LATER(when).slice(0, 2).map((title) => source(card(picked, title)))).toEqual(["check_ins.created_at, profiles.country.", "pet_daily event active, per pet."]);
     });
 
-    it("the ten biggest countries of active people, the rest and a small one in one row, and not set after them", async () => {
+    it("every country of active people, a small one in its own kind of row, and the unknown ones after them", async () => {
       const codes = ["BR", "US", "ID", "VN", "DE", "IN", "MX", "FR", "ES", "JP", "GB", "PH"];
       change = (d) => naming(codes)({ ...d, activity: { ...d.activity, active_countries: [{ country: "not set", n: 500 }, { country: "KE", n: 200 }, ...codes.map((country, i) => ({ country, n: 100 - i }))] } });
-      const rows = tips(card(parts(await html("7")).picked, "Where active people are (last 7 days)"));
-      expect(rows).toHaveLength(12);
-      expect([rows[0], ...rows.slice(9)]).toEqual(["Brazil: 100", "Japan: 91", "Other countries: 379", "Not set: 500"]);
+      const part = card(parts(await html("7")).picked, "Where active people are (last 7 days)"), rows = tips(part);
+      expect(rows).toHaveLength(14);
+      expect([rows[0], ...rows.slice(9)]).toEqual(["Brazil: 100", "Japan: 91", "United Kingdom: 90", "Philippines: 89", "Countries with fewer than 5 accounts: 200", "Unknown: 500"]);
+      expect(text(part)?.endsWith(SMALL)).toBe(true);
     });
 
-    it("more days of pets: seven, and the others added up before they're divided; one decimal in the chart and the table", async () => {
+    it("more days of pets: each one's average a day, one decimal in the chart and the table", async () => {
       const SUMS: [string, number][] = [["bo", 70], ["moon", 63], ["kuma", 50], ["mochi", 40], ["fen", 30], ["chick", 21], ["hen", 15], ["sage", 8], ["pip", 3]];
       change = allFour(SUMS.map(([pet, n]) => ({ pet, n })));
       const part = card(parts(await html("7")).picked, "Pets in use per day (last 7 days)");
-      // 8 and 3 are 11 of 7 days: 1.6. Each by itself they'd be 1.1 and 0.4.
-      expect(tips(part)).toEqual(["Bo: 10.0", "Tsuki: 9.0", "Kuma: 7.1", "Mochi: 5.7", "Fen: 4.3", "Kiki: 3.0", "Rosie: 2.1", "Other 2 pets: 1.6"]);
-      expect([...part.matchAll(/<tr><td>([^<]*)<\/td><td[^>]*>([^<]*)<\/td><\/tr>/g)].map((m) => `${m[1]}: ${m[2]}`)).toEqual(tips(part));
+      expect(tips(part)).toEqual(["Bo: 10.0", "Tsuki: 9.0", "Kuma: 7.1", "Mochi: 5.7", "Fen: 4.3", "Kiki: 3.0", "Rosie: 2.1", "Sage: 1.1", "Pip: 0.4"]);
+      expect(table(part)).toEqual(tips(part));
       expect(part).toContain("<th>Pet</th><th>Installs per day</th>");
       // The bars go by the sums: the first is as wide as they get, and the second 9/10 of it.
       expect([...part.matchAll(/<i style="width:calc\(\(100% - 60px\) \* ([\d.]+)\)/g)].slice(0, 2).map((m) => Number(m[1]))).toEqual([1, 0.9]);

@@ -123,11 +123,12 @@ export function Lines({ cats, series, every = 5, labelEnds = true }: { cats: str
   );
 }
 
-// show: how a row's number is written. The bars go by the numbers in rows.
+// show: how a row's number is written. The bars go by the numbers in rows. A long list (every pet, every country) has smaller
+// rows, in two columns where the card is wide enough: down the first one, then the second, all bars to one scale.
 export function HBars({ rows, color = "--s1", colors, show = fmt }: { rows: [string, number][]; color?: string; colors?: string[]; show?: (n: number) => string }) {
   const max = Math.max(1, ...rows.map((r) => r[1]));
   return (
-    <div className={s.chart} data-chart>
+    <div className={rows.length > 12 ? `${s.chart} ${s.many}` : s.chart} data-chart>
       {rows.map(([name, v], i) => (
         <div key={name} className={s.bar} data-tip={`${name}: ${show(v)}`}>
           <span className={s.name}>{name}</span>
