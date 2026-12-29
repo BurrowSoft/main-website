@@ -544,12 +544,12 @@ describe("with the owner's day", () => {
     const HEAD = "Day | New | 1 day later | 3 days later | 7 days later";
     const back = async (days: string, platform?: string) => card(parts(await html(days, platform)).picked, BACK);
 
-    it("a row a day, the newest first: how many and what part, too early until all of a day's people are old enough, and the average of the known days", async () => {
+    it("a row a day, the newest first: how many and what part, too early until all of a day's people are old enough, too few under five, and the average of the days with numbers", async () => {
       change = answer([
         day("19", 10, [10, 3], [10, 2], [0, 0]),
         day("20", 0, [0, 0], [0, 0], [0, 0]),
         day("21", 300, [300, 1], [300, 0], [0, 0]),
-        day("22", 4, [4, 4], [3, 2], [0, 0]),
+        day("22", 5, [5, 5], [4, 2], [0, 0]),
         day("23", 6, [6, 1], [0, 0], [0, 0]),
         day("24", 5, [2, 1], [0, 0], [0, 0]),
         day("25", 2, [0, 0], [0, 0], [0, 0]),
@@ -559,13 +559,41 @@ describe("with the owner's day", () => {
         "12-25 | 2 | too early | too early | too early",
         "12-24 | 5 | too early | too early | too early",
         "12-23 | 6 | 1 (17%) | too early | too early",
-        "12-22 | 4 | 4 (100%) | too early | too early",
+        "12-22 | 5 | 5 (100%) | too early | too early",
         "12-21 | 300 | 1 (&lt;1%) | 0 (0%) | too early",
         "12-20 | 0 | – | – | –",
         "12-19 | 10 | 3 (30%) | 2 (20%) | too early",
-        // 9 of 320, and 2 of 310: everyone who joined on those days together, not the days' own parts, and no day that's too early.
-        "Average, all known days | 3% | 1% | too early",
+        // 10 of 321, and 2 of 310: everyone who joined on those days together, not the days' own parts, and no day that's too early.
+        "Average of the days shown | 3% | 1% | too early",
       ]);
+    });
+
+    it("four new people and five side by side: the four are only counted as new, and nothing of them is in the average", async () => {
+      change = answer([day("23", 5, [5, 1], [0, 0], [0, 0]), day("24", 4, [4, 4], [0, 0], [0, 0]), day("25", 4, [0, 0], [0, 0], [0, 0])]);
+      const out = await back("3");
+      expect(lines(out)).toEqual([
+        HEAD,
+        // Too early comes first: it can still be five by the end of today.
+        "12-25 | 4 | too early | too early | too early",
+        "12-24 | 4 | too few | too early | too early",
+        "12-23 | 5 | 1 (20%) | too early | too early",
+        "Average of the days shown | 20% | too early | too early",
+      ]);
+    });
+
+    it("only days with fewer than five: no percentage anywhere, and the last line says too few, or too early while one of them is", async () => {
+      const small = (d: string, n: number, seven: Pair) => day(d, n, [n, n], [n, 1], seven);
+      change = answer([small("14", 4, [4, 3]), small("15", 1, [1, 1]), day("16", 0, [0, 0], [0, 0], [0, 0]), small("17", 3, [0, 0])]);
+      const out = await back("7");
+      expect(lines(out)).toEqual([
+        HEAD,
+        "12-17 | 3 | too few | too few | too early",
+        "12-16 | 0 | – | – | –",
+        "12-15 | 1 | too few | too few | too few",
+        "12-14 | 4 | too few | too few | too few",
+        "Average of the days shown | too few | too few | too early",
+      ]);
+      expect(out).not.toContain("%");
     });
 
     it("one day is one row with no average, and today is always too early, never a 0", async () => {
@@ -585,7 +613,7 @@ describe("with the owner's day", () => {
         const all = Array.from({ length: n }, (_, i) => new Date(Date.UTC(2026, 11, 25 - i)).toISOString().slice(5, 10));
         expect(rows(last), String(n)).toEqual(all.slice(0, 30));
         expect(rows(before), String(n)).toEqual(all.slice(30));
-        expect(lines(last).at(-1), String(n)).toMatch(/^Average, all known days \| \d+% \| (\d+%|too early) \| (\d+%|too early)$/);
+        expect(lines(last).at(-1), String(n)).toMatch(/^Average of the days shown \| \d+% \| (\d+%|too early) \| (\d+%|too early)$/);
         expect(before.includes("><summary>The 60 days before</summary>"), String(n)).toBe(n === 90);
         expect(before, String(n)).not.toMatch(/^[^>]* open|Average/);
       }
@@ -597,7 +625,7 @@ describe("with the owner's day", () => {
         const n = i < 60 ? 10 : 0;
         return { day, new_users: 10, old_enough_1d: 10, came_back_1d: n, old_enough_3d: 10, came_back_3d: n, old_enough_7d: 10, came_back_7d: n };
       }))(d);
-      expect(lines((await back("90")).split("<details")[0]!).at(-1)).toBe("Average, all known days | 67% | 67% | 67%");
+      expect(lines((await back("90")).split("<details")[0]!).at(-1)).toBe("Average of the days shown | 67% | 67% | 67%");
     });
 
     it("until the database has it, the page is the same but for that card: no gap and no error, for every range", async () => {
@@ -620,7 +648,7 @@ describe("with the owner's day", () => {
     });
 
     it("the card says when its days end, whom it leaves out, what came back means, and that it shows all platforms when one is picked", async () => {
-      const left = "People who asked to be left out are not counted, so &quot;New&quot; can be lower than on the first card. &quot;Came back&quot; means they made or changed a check-in or an entry, or wrote to their pet, exactly 1, 3 or 7 days after the day they joined, by their own calendar. ";
+      const left = "People who asked to be left out are not counted, so &quot;New&quot; can be lower than on the first card. Days with fewer than 5 new people show no return numbers. &quot;Came back&quot; means they made or changed a check-in or an entry, or wrote to their pet, exactly 1, 3 or 7 days after the day they joined, by their own calendar. ";
       for (const days of ["1", "7"]) {
         const out = await html(days, "ios");
         expect(titles(parts(out).picked)[0], days).toMatch(/^New people (today|per day)$/);

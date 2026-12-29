@@ -29,6 +29,8 @@ export type People = {
 // them. Those who asked to be left out of come-back totals are in none of it, so new_users can be under new_per_day's.
 export const BACK_AFTER = [1, 3, 7] as const;
 export type BackAfter = (typeof BACK_AFTER)[number];
+// The page shows no come-back numbers of a day on which fewer people joined: they would say what one or two of them did.
+export const BACK_FLOOR = 5;
 export type ComeBack = { day: string; new_users: number } & Record<`old_enough_${BackAfter}d` | `came_back_${BackAfter}d`, number>;
 export type Activity = {
   active_per_day: { day: string; n: number }[];

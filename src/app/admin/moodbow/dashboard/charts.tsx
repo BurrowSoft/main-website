@@ -153,14 +153,14 @@ export function BackTable({ days }: { days: ComeBack[] }) {
   const cell = (of: ComeBack[], after: (typeof BACK_AFTER)[number], average = false) => {
     const back = cameBack(of, after);
     if (back === null) return <td key={after}>–</td>;
-    if (back === "too early") return <td key={after} className={s.early}>too early</td>;
+    if (typeof back === "string") return <td key={after} className={s.noNumber}>{back}</td>;
     return <td key={after}>{average ? back.share : `${fmt(back.n)} (${back.share})`}</td>;
   };
   const table = (name: string, part: ComeBack[], average: boolean) => (
     <table className={s.back} aria-label={name}>
       <thead><tr><th scope="col">Day</th><th scope="col">New</th>{BACK_AFTER.map((n) => <th key={n} scope="col">{`${counted(n, "day", "days")} later`}</th>)}</tr></thead>
       <tbody>{part.map((d) => <tr key={d.day}><th scope="row">{d.day.slice(5)}</th><td>{fmt(d.new_users)}</td>{BACK_AFTER.map((n) => cell([d], n))}</tr>)}</tbody>
-      {average && <tfoot><tr><th scope="row" colSpan={2}>Average, all known days</th>{BACK_AFTER.map((n) => cell(rows, n, true))}</tr></tfoot>}
+      {average && <tfoot><tr><th scope="row" colSpan={2}>Average of the days shown</th>{BACK_AFTER.map((n) => cell(rows, n, true))}</tr></tfoot>}
     </table>
   );
   return (

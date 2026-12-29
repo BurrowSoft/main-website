@@ -71,8 +71,17 @@ describe("how many came back", () => {
     expect(cameBack([day(0, 0, 0)], 1)).toBeNull();
   });
 
-  it("more days: the people of the known ones together, and none of a day that's too early", () => {
-    expect(cameBack([day(10, 10, 5), day(0, 0, 0), day(90, 90, 0), day(50, 49, 49)], 1)).toEqual({ n: 5, share: "5%" });
+  it("fewer than five people: too few to say it, but too early first", () => {
+    expect(cameBack([day(5, 5, 1)], 1)).toEqual({ n: 1, share: "20%" });
+    for (const n of [1, 2, 3, 4]) for (const back of [0, n]) expect(cameBack([day(n, n, back)], 1), `${n} ${back}`).toBe("too few");
+    expect(cameBack([day(4, 3, 3)], 1)).toBe("too early");
+  });
+
+  it("more days: the people of those with a number together, and none of a day that's too early or has too few", () => {
+    expect(cameBack([day(10, 10, 5), day(0, 0, 0), day(90, 90, 0), day(50, 49, 49), day(4, 4, 4)], 1)).toEqual({ n: 5, share: "5%" });
+    expect(cameBack([day(4, 4, 4), day(4, 4, 0), day(0, 0, 0)], 1)).toBe("too few");
+    expect(cameBack([day(4, 4, 4), day(4, 0, 0)], 1)).toBe("too early");
+    expect(cameBack([day(4, 4, 4), day(9, 8, 8)], 1)).toBe("too early");
   });
 });
 

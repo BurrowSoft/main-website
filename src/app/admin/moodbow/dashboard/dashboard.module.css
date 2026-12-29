@@ -87,8 +87,8 @@
 .back th:nth-child(2) { width: 16%; }
 .back thead th { border-top: 0; vertical-align: bottom; color: var(--ink-2); }
 .back tfoot th, .back tfoot td { border-top-color: var(--axis); font-weight: 600; }
-.back .early { color: var(--ink-2); }
-.back tfoot .early { font-weight: 400; }
+.back .noNumber { color: var(--ink-2); }
+.back tfoot .noNumber { font-weight: 400; }
 .before { margin-top: 4px; font-size: 12px; }
 .before summary { padding: 6px 0; cursor: pointer; }
 .segs { display: flex; gap: 2px; }

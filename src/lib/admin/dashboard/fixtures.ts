@@ -170,9 +170,10 @@ export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
   };
   if (!ownerDay) return d;
 
-  // Worked out from the numbers above, which stay as they were but for one: nobody joined on the sixth last day. The clock began
-  // three days before the last one asked for, so the last 7 days and more have earlier days in them.
-  const new_per_day = d.people.new_per_day.map((x, i) => (i === ds.length - 6 ? { ...x, guest: 0, email: 0 } : x));
+  // Worked out from the numbers above, which stay as they were but for two: nobody joined on the sixth last day, and three people
+  // on the one after it. The clock began three days before the last one asked for, so the last 7 days and more have earlier
+  // days in them.
+  const new_per_day = d.people.new_per_day.map((x, i) => (i === ds.length - 6 ? { ...x, guest: 0, email: 0 } : i === ds.length - 5 ? { ...x, guest: 2, email: 1 } : x));
   const from = new Date(Date.parse(`${req.to}T00:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10);
   const new_countries = inCountries(new_per_day.reduce((a, x) => a + x.guest + x.email, 0));
   // A part of all they own, more of it in more days (a request has 120 at most).
