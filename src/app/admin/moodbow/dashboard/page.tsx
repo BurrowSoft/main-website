@@ -195,7 +195,7 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
           )}
 
           {back && (
-            <Card title="New people who came back" sub={`"Came back" means they made or changed a check-in or an entry, or wrote to their pet, exactly 1, 3 or 7 days after the day they joined, by their own calendar. "Too early" means that day isn't over yet for all of them.${oneDay ? "" : " The average is for everyone who joined on the days that are known."} People who asked to be left out of come-back totals are not counted.${ignores}`}
+            <Card title="New people who came back" sub={`${offsetOf(clock) ? "Days end at your midnight. " : ""}People who asked to be left out are not counted, so "New" can be lower than on the first card. "Came back" means they made or changed a check-in or an entry, or wrote to their pet, exactly 1, 3 or 7 days after the day they joined, by their own calendar. "Too early" means that day isn't over yet for all of them.${oneDay ? "" : " The average is for everyone who joined on the days that are known."}${ignores}`}
                   src={<><code>auth.users.created_at</code>; <code>check_ins</code>, <code>entries</code>, <code>bo_messages</code> by their own day; <code>comeback_left_out</code> excluded.</>}
                   empty={nothing(...back.map((x) => x.new_users))}>
               <BackTable days={back} />

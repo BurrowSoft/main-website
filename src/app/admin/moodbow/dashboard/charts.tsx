@@ -160,7 +160,7 @@ export function BackTable({ days }: { days: ComeBack[] }) {
     <table className={s.back} aria-label={name}>
       <thead><tr><th scope="col">Day</th><th scope="col">New</th>{BACK_AFTER.map((n) => <th key={n} scope="col">{`${counted(n, "day", "days")} later`}</th>)}</tr></thead>
       <tbody>{part.map((d) => <tr key={d.day}><th scope="row">{d.day.slice(5)}</th><td>{fmt(d.new_users)}</td>{BACK_AFTER.map((n) => cell([d], n))}</tr>)}</tbody>
-      {average && <tfoot><tr><th scope="row" colSpan={2}>Average</th>{BACK_AFTER.map((n) => cell(rows, n, true))}</tr></tfoot>}
+      {average && <tfoot><tr><th scope="row" colSpan={2}>Average, all known days</th>{BACK_AFTER.map((n) => cell(rows, n, true))}</tr></tfoot>}
     </table>
   );
   return (

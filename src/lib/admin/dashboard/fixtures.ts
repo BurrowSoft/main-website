@@ -170,10 +170,11 @@ export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
   };
   if (!ownerDay) return d;
 
-  // Worked out from the numbers above, which stay as they were. The clock began three days before the last one asked for,
-  // so the last 7 days and more have earlier days in them.
+  // Worked out from the numbers above, which stay as they were but for one: nobody joined on the sixth last day. The clock began
+  // three days before the last one asked for, so the last 7 days and more have earlier days in them.
+  const new_per_day = d.people.new_per_day.map((x, i) => (i === ds.length - 6 ? { ...x, guest: 0, email: 0 } : x));
   const from = new Date(Date.parse(`${req.to}T00:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10);
-  const new_countries = inCountries(d.people.new_per_day.reduce((a, x) => a + x.guest + x.email, 0));
+  const new_countries = inCountries(new_per_day.reduce((a, x) => a + x.guest + x.email, 0));
   // A part of all they own, more of it in more days (a request has 120 at most).
   const got = d.pets.owned.flatMap(({ pet, how, n }) => (how === "legacy" ? [] : [{ pet, how, n: Math.ceil((n * ds.length) / 120) }]));
 
@@ -191,8 +192,8 @@ export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
   const [none = 0, to3 = 0, to6 = 0, to10 = 0, to13 = 0, more = 0] = split(active, 6);
   // The new people of each day but the few left out, and how many came back: fewer the later. A day that ends today by the
   // owner's clock has ended already for some of them, who live further east.
-  const came_back = d.people.new_per_day.map(({ day, guest, email }, i): ComeBack => {
-    const ago = ds.length - 1 - i, new_users = guest + email - (i % 5 === 3 ? 1 : 0);
+  const came_back = new_per_day.map(({ day, guest, email }, i): ComeBack => {
+    const ago = ds.length - 1 - i, new_users = Math.max(0, guest + email - (i % 5 === 3 ? 1 : 0));
     const old = (after: BackAfter) => (ago > after ? new_users : ago === after ? Math.floor(new_users / 3) : 0);
     const back = (after: BackAfter, lo: number, hi: number) => Math.round((old(after) * int(lo, hi)) / 100);
     return {
@@ -204,7 +205,7 @@ export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
   const onScreen = split(perDay.reduce((a, b) => a + b, 0), PETS.length, 6);
   return {
     ...d,
-    people: { ...d.people, clock: { offset_min: 540, from }, new_countries, trials_started, trials },
+    people: { ...d.people, new_per_day, clock: { offset_min: 540, from }, new_countries, trials_started, trials },
     activity: { ...d.activity, active_countries: inCountries(active), came_back },
     pets: { ...d.pets, got, in_use: PETS.map((pet, i) => ({ pet, n: onScreen[i] ?? 0 })).filter((p) => p.n > 0) },
     paws: { ...d.paws, held: { "0": none, "1-3": to3, "4-6": to6, "7-10": to10, "11-13": to13, "14+": more } },

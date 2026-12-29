@@ -564,7 +564,7 @@ describe("with the owner's day", () => {
         "12-20 | 0 | – | – | –",
         "12-19 | 10 | 3 (30%) | 2 (20%) | too early",
         // 9 of 320, and 2 of 310: everyone who joined on those days together, not the days' own parts, and no day that's too early.
-        "Average | 3% | 1% | too early",
+        "Average, all known days | 3% | 1% | too early",
       ]);
     });
 
@@ -585,7 +585,7 @@ describe("with the owner's day", () => {
         const all = Array.from({ length: n }, (_, i) => new Date(Date.UTC(2026, 11, 25 - i)).toISOString().slice(5, 10));
         expect(rows(last), String(n)).toEqual(all.slice(0, 30));
         expect(rows(before), String(n)).toEqual(all.slice(30));
-        expect(lines(last).at(-1), String(n)).toMatch(/^Average \| \d+% \| (\d+%|too early) \| (\d+%|too early)$/);
+        expect(lines(last).at(-1), String(n)).toMatch(/^Average, all known days \| \d+% \| (\d+%|too early) \| (\d+%|too early)$/);
         expect(before.includes("><summary>The 60 days before</summary>"), String(n)).toBe(n === 90);
         expect(before, String(n)).not.toMatch(/^[^>]* open|Average/);
       }
@@ -597,7 +597,19 @@ describe("with the owner's day", () => {
         const n = i < 60 ? 10 : 0;
         return { day, new_users: 10, old_enough_1d: 10, came_back_1d: n, old_enough_3d: 10, came_back_3d: n, old_enough_7d: 10, came_back_7d: n };
       }))(d);
-      expect(lines((await back("90")).split("<details")[0]!).at(-1)).toBe("Average | 67% | 67% | 67%");
+      expect(lines((await back("90")).split("<details")[0]!).at(-1)).toBe("Average, all known days | 67% | 67% | 67%");
+    });
+
+    it("until the database has it, the page is the same but for that card: no gap and no error, for every range", async () => {
+      for (const days of ["1", "yesterday", "3", "7", "30", "90"]) {
+        change = asIs;
+        const whole = await html(days), section = `${card(whole, BACK)}</section>`;
+        expect(section, days).toContain(BACK);
+        change = (d) => ({ ...d, activity: { ...d.activity, came_back: undefined } });
+        const without = await html(days);
+        expect(without, days).toBe(whole.replace(section, ""));
+        expect(without, days).not.toMatch(/came back<|role="alert"|undefined|NaN/);
+      }
     });
 
     it("nobody new: the card says so, with no table", async () => {
@@ -607,11 +619,17 @@ describe("with the owner's day", () => {
       expect(out).not.toContain("<table");
     });
 
-    it("the card says what came back means, whom it leaves out, and that it shows all platforms when one is picked", async () => {
-      const out = await back("7", "ios");
-      expect(text(out)).toContain("&quot;Came back&quot; means they made or changed a check-in or an entry, or wrote to their pet, exactly 1, 3 or 7 days after the day they joined, by their own calendar. ");
-      expect(text(out)).toContain(" The average is for everyone who joined on the days that are known. People who asked to be left out of come-back totals are not counted.");
-      expect(text(out)?.endsWith(" Shows all platforms: this card ignores the platform filter.")).toBe(true);
+    it("the card says when its days end, whom it leaves out, what came back means, and that it shows all platforms when one is picked", async () => {
+      const left = "People who asked to be left out are not counted, so &quot;New&quot; can be lower than on the first card. &quot;Came back&quot; means they made or changed a check-in or an entry, or wrote to their pet, exactly 1, 3 or 7 days after the day they joined, by their own calendar. ";
+      for (const days of ["1", "7"]) {
+        const out = await html(days, "ios");
+        expect(titles(parts(out).picked)[0], days).toMatch(/^New people (today|per day)$/);
+        expect(text(card(out, BACK))?.startsWith(`Days end at your midnight. ${left}`), days).toBe(true);
+        expect(text(card(out, BACK))?.endsWith(" Shows all platforms: this card ignores the platform filter."), days).toBe(true);
+      }
+      // A clock at UTC: the days end at that midnight, wherever the reader is.
+      change = (d) => ({ ...d, people: { ...d.people, clock: { offset_min: 0, from: null } } });
+      expect(text(await back("7"))?.startsWith(left)).toBe(true);
     });
   });
 
