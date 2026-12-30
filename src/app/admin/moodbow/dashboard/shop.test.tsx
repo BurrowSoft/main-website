@@ -19,7 +19,7 @@ const SHOP: Shop = {
   money: [{ currency: "JPY", micros: 7_200_000_000, n: 4 }, { currency: "EUR", micros: 28_710_000, n: 9 }],
   buyers: 31,
   again: 8,
-  refunded: { n: 1, usd_cents: 599 },
+  refunded: { n: 1, usd_cents: 799 },
   places: [{ place: "tones", opened: 9, bought: 0 }, { place: "pets", opened: 118, bought: 30 }, { place: "themes", opened: 74, bought: 12 }],
   spent: [{ kind: "item", id: "bo.color.2", name: "Mint", what: "color", paws: 35, times: 5 }, { kind: "item", id: "unlock.feelings", name: "All feelings", what: "unlock", paws: 90, times: 3 }, { kind: "pet", id: "fen", name: null, what: null, paws: 182, times: 13 }, { kind: "pet", id: "kuma", name: null, what: null, paws: 35, times: 5 }],
   spent_from_packs: 200,
@@ -46,7 +46,7 @@ describe("what people buy", () => {
   it("the five numbers, each saying what it counts", async () => {
     const part = await card();
     for (const tile of ["Sold for|$231.58|at US prices, before Google's share and taxes", "Packs sold|42|those refunded later too", "People who bought|31|who still have an account",
-      "Bought a second time|8|of them, two packs or more so far", "Refunded|1|$5.99, by the day of the refund"]) expect(words(part)).toContain(tile);
+      "Bought a second time|8|of them, two packs or more so far", "Refunded|1|$7.99, by the day of the refund"]) expect(words(part)).toContain(tile);
   });
 
   it("the packs in the answer's order, and the places by how often the shop was opened there", async () => {
@@ -100,7 +100,7 @@ describe("what people buy", () => {
   });
 
   it("only opened, only refunded or only spent is not nothing", async () => {
-    for (const x of [{ places: [{ place: "room", opened: 1, bought: 0 }] }, { refunded: { n: 1, usd_cents: 299 } }, { spent: [{ kind: "pet" as const, id: "bo", name: null, what: null, paws: 3, times: 1 }] }]) {
+    for (const x of [{ places: [{ place: "room", opened: 1, bought: 0 }] }, { refunded: { n: 1, usd_cents: 399 } }, { spent: [{ kind: "pet" as const, id: "bo", name: null, what: null, paws: 3, times: 1 }] }]) {
       shop = { ...NONE, ...x };
       const part = await card("1");
       expect(part).not.toContain("Nothing so far");

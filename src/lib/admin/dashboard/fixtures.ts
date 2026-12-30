@@ -56,7 +56,7 @@ function inCountries(people: number): { country: string; n: number }[] {
 // always adds up.
 function shopIn(days: number): Shop {
   const part = (n: number) => Math.round((n * days) / 30);
-  const packs = ([["paws_10", 16, 299], ["paws_25", 19, 599], ["paws_50", 5, 999], ["paws_100", 2, 1799]] as const).map(([pack, n, cents]) => ({ pack, sold: part(n), usd_cents: part(n) * cents }));
+  const packs = ([["paws_10", 16, 399], ["paws_25", 19, 799], ["paws_50", 5, 1299], ["paws_100", 2, 2399]] as const).map(([pack, n, cents]) => ({ pack, sold: part(n), usd_cents: part(n) * cents }));
   const sold = packs.reduce((a, p) => a + p.sold, 0);
   // Every pack was bought from somewhere: the parts of the places are rounded, and the pets have what's left.
   const others = ([["themes", 74, 12], ["scenario", 61, 9], ["room", 52, 4], ["paws", 40, 2], ["feelings", 22, 1], ["tones", 9, 0], ["plus", 6, 0]] as const)
@@ -71,7 +71,7 @@ function shopIn(days: number): Shop {
   const paid = [{ currency: "USD", n: packs[1]?.sold ?? 0, micros: (packs[1]?.usd_cents ?? 0) * 10_000 }, { currency: "EUR", n: part(9), micros: part(9) * 3_190_000 }, { currency: "JPY", n: part(4), micros: part(4) * 1_800_000_000 }];
   const all = spent.reduce((a, x) => a + x.paws, 0);
   return {
-    packs, money: paid.filter((m) => m.n > 0), buyers: Math.ceil(sold * 0.73), again: Math.floor(sold * 0.19), refunded: { n: part(1), usd_cents: part(1) * 599 },
+    packs, money: paid.filter((m) => m.n > 0), buyers: Math.ceil(sold * 0.73), again: Math.floor(sold * 0.19), refunded: { n: part(1), usd_cents: part(1) * 799 },
     places, spent, spent_from_packs: Math.floor(all * 0.64), unknown_packs: 0, refunds_checked_at: new Date(Date.now() - 5 * 3_600_000).toISOString(),
   };
 }
