@@ -45,13 +45,13 @@ const list = (part: string, name: string) =>
 describe("what people buy", () => {
   it("the five numbers, each saying what it counts", async () => {
     const part = await card();
-    for (const tile of ["Sold for|$231.58|at US prices, before Google's share and taxes", "Packs sold|42|those refunded later too", "People who bought|31|who still have an account",
+    for (const tile of ["Sold for about|$231.58|at our US prices, the lower ones outside the USA and Europe; before Google's share and taxes", "Packs sold|42|those refunded later too", "People who bought|31|who still have an account",
       "Bought a second time|8|of them, two packs or more so far", "Refunded|1|$7.99, by the day of the refund"]) expect(words(part)).toContain(tile);
   });
 
   it("the packs in the answer's order, and the places by how often the shop was opened there", async () => {
     const part = await card();
-    expect(list(part, "Packs")).toEqual(["Pack|Sold|At US prices", "10 paws|16|$47.84", "25 paws|19|$113.81", "50 paws|7|$69.93"]);
+    expect(list(part, "Packs")).toEqual(["Pack|Sold|About", "10 paws|16|$47.84", "25 paws|19|$113.81", "50 paws|7|$69.93"]);
     expect(list(part, "Where they opened the shop")).toEqual(["Place|Opened|Bought", "Pets|118|30", "Themes|74|12", "Tone|9|0"]);
   });
 

@@ -420,14 +420,14 @@ function Buying({ shop, title, ignores, nothing }: { shop: Shop; title: string; 
           src={<><code>paw_purchases</code>; <code>paws_ledger</code>; the anonymous counter of shop openings.</>}
           empty={some ? undefined : nothing}>
       <div className={s.tiles}>
-        <Tile k="Sold for" v={dollars(cents)} dd="at US prices, before Google's share and taxes" />
+        <Tile k="Sold for about" v={dollars(cents)} dd="at our US prices, the lower ones outside the USA and Europe; before Google's share and taxes" />
         <Tile k="Packs sold" v={fmt(sold)} dd="those refunded later too" />
         <Tile k="People who bought" v={fmt(shop.buyers)} dd="who still have an account" />
         <Tile k="Bought a second time" v={fmt(shop.again)} dd="of them, two packs or more so far" />
         <Tile k="Refunded" v={fmt(shop.refunded.n)} dd={`${dollars(shop.refunded.usd_cents)}, by the day of the refund`} />
       </div>
       <div className={s.lists}>
-        <ListTable name="Packs" head={["Pack", "Sold", "At US prices"]} rows={shop.packs.map((p) => [packName(p.pack), p.sold, dollars(p.usd_cents)])} />
+        <ListTable name="Packs" head={["Pack", "Sold", "About"]} rows={shop.packs.map((p) => [packName(p.pack), p.sold, dollars(p.usd_cents)])} />
         <ListTable name="Where they opened the shop" head={["Place", "Opened", "Bought"]} rows={places.map((p) => [placeName(p.place), p.opened, p.bought])} />
         {known > 0 && (
           <ListTable name={known < sold ? `What people paid (known for ${fmt(known)} of ${fmt(sold)} packs)` : "What people paid"} head={["Currency", "Packs", "Paid"]}

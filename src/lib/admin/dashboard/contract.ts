@@ -99,7 +99,8 @@ export type SpentKind = (typeof SPENT_KINDS)[number];
 export const SPENT_WHAT = ["wearable", "object", "color", "theme", "unlock"] as const;
 export type SpentWhat = (typeof SPENT_WHAT)[number];
 export type Shop = {
-  // Every pack sold in the range, those refunded later too. usd_cents: our US price on the day of each, summed.
+  // Every pack sold in the range, those refunded later too. usd_cents: our US price on the day of each, summed;
+  // outside the USA and Europe the pack's second, lower one. So a sum is about right, not what came in.
   packs: { pack: string; sold: number; usd_cents: number }[];
   // What people paid, in their own currency (micros: a millionth of it), only where the store told us. Never converted.
   // "other": buyers from countries under the floor, without a sum (micros 0), as a rare currency would name the country.
