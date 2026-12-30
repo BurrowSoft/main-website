@@ -5,11 +5,13 @@
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin/auth";
 import { loadRange } from "@/lib/admin/dashboard/client";
-import { BACK_FLOOR, type Dashboard, type GotHow, type PerPetKey, type Platform, type Range, RANGES, offsetOf, platformOf } from "@/lib/admin/dashboard/contract";
+import { BACK_FLOOR, type Dashboard, type GotHow, type PerPetKey, type Platform, type Range, RANGES, type Shop, offsetOf, platformOf } from "@/lib/admin/dashboard/contract";
 import { petName } from "@/lib/admin/dashboard/pets";
+import { checkedWords, dollars, packName, paid, placeName, spentName } from "@/lib/admin/dashboard/shop";
 import { average, balanceRows, counted, counterNote, rangeWords } from "@/lib/admin/dashboard/words";
 import { SignOutButton } from "../../suggestions/SignOutButton";
-import { BackTable, Card, fmt, HBars, HStack, Lines, VStack } from "./charts";
+import { BackTable, Card, fmt, HBars, HStack, Lines, ListTable, VStack } from "./charts";
+import { OrderBox } from "./order-box";
 import { Since } from "./since";
 import { Tip } from "./tip";
 import s from "./dashboard.module.css";
@@ -117,6 +119,18 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
   const earned = d.paws.per_day.map((x) => x.earned);
   const given = d.paws.per_day.map((x) => x.gifted);
   const spent = d.paws.per_day.map((x) => x.spent);
+  // Bought paws have a line of their own from the first pack on.
+  const packDays = new Map((d.paws.packs ?? []).map((x) => [x.day, x]));
+  const fromPacks = d.paws.per_day.map((x) => packDays.get(x.day)?.bought ?? 0);
+  const takenBack = d.paws.per_day.map((x) => packDays.get(x.day)?.refunded ?? 0);
+  const withPacks = packDays.size > 0;
+  const pawLines: { name: string; color: string; values: number[] }[] = [
+    { name: "Earned", color: "--s1", values: earned },
+    { name: "Given", color: "--s3", values: given },
+    ...(withPacks ? [{ name: "Bought", color: "--s4", values: fromPacks }] : []),
+    { name: "Spent", color: "--s2", values: spent },
+  ];
+  const pawTitle = withPacks ? "Paws earned, given, bought and spent" : "Paws earned, given and spent";
   const owned = byPet(d.pets.owned);
   const starter = byPet(d.pets.owned.filter((o) => o.how === "starter"));
   // These came with the database's clock: without them in the answer, their tile and cards aren't there, and the words are
@@ -176,6 +190,9 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
         </div>
 
         <div className={s.grid}>
+          {d.shop && <Buying shop={d.shop} title={`What people buy (${words.title})`} ignores={ignores} nothing={words.nothing} />}
+          {d.shop && <OrderBox />}
+
           <Card title={oneDay ? `New people ${words.title}` : "New people per day"} sub={`People who still have an account, by the day they joined${clock ? "" : " (UTC)"}.${ignores}`}
                 src={<><code>auth.users.created_at</code>, split by <code>is_anonymous</code>.</>}
                 legend={oneDay ? undefined : [["Guest (no email)", "--s1"], ["With email", "--s2"]]}
@@ -253,13 +270,16 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
             <HBars rows={wanted} color="--s2" />
           </Card>
 
-          <Card title={oneDay ? `Paws earned, given and spent ${words.title}` : "Paws earned, given and spent per day"} sub={`Given = paws from us: 3 for each new account's first pet, and once 3 for each older account. Paws started on 23 Dec 2026.${clock ? "" : " Days are UTC."}${ignores}`}
+          <Card title={`${pawTitle} ${oneDay ? words.title : "per day"}`} sub={`Given = paws from us: 3 for each new account's first pet, and once 3 for each older account. Paws started on 23 Dec 2026.${withPacks ? " Bought = paws from packs; a refund takes back the ones not used yet (in the table)." : ""}${clock ? "" : " Days are UTC."}${ignores}`}
                 src={<><code>paws_ledger.kind</code> (earn / gift, legacy_gift / spend), <code>amount</code>.</>}
-                legend={oneDay ? undefined : [["Earned", "--s1"], ["Given", "--s3"], ["Spent", "--s2"]]}
-                empty={nothing(...earned, ...given, ...spent)}
-                table={{ head: ["Day", "Earned", "Given", "Spent"], rows: d.paws.per_day.map((x) => [x.day, x.earned, x.gifted, x.spent]) }}>
-            {oneDay ? <HBars rows={[["Earned", sum(earned)], ["Given", sum(given)], ["Spent", sum(spent)]]} colors={["--s1", "--s3", "--s2"]} />
-              : <Lines cats={d.paws.per_day.map((x) => md(x.day))} series={[{ name: "Earned", color: "--s1", values: earned }, { name: "Given", color: "--s3", values: given }, { name: "Spent", color: "--s2", values: spent }]} every={every} />}
+                legend={oneDay ? undefined : pawLines.map((x) => [x.name, x.color])}
+                empty={nothing(...pawLines.flatMap((x) => x.values), ...takenBack)}
+                table={{
+                  head: ["Day", ...pawLines.map((x) => x.name), ...(withPacks ? ["Taken back"] : [])],
+                  rows: d.paws.per_day.map((x, i) => [x.day, ...pawLines.map((l) => l.values[i] ?? 0), ...(withPacks ? [takenBack[i] ?? 0] : [])]),
+                }}>
+            {oneDay ? <HBars rows={pawLines.map((x) => [x.name, sum(x.values)])} colors={pawLines.map((x) => x.color)} />
+              : <Lines cats={d.paws.per_day.map((x) => md(x.day))} series={pawLines} every={every} />}
           </Card>
 
           {held && (
@@ -384,6 +404,49 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
       </footer>
       <Tip />
     </>
+  );
+}
+
+// Packs of paws for money, and what paws, bought or earned, went to. Once the shop is there.
+function Buying({ shop, title, ignores, nothing }: { shop: Shop; title: string; ignores: string; nothing: string }) {
+  const sold = sum(shop.packs.map((p) => p.sold)), cents = sum(shop.packs.map((p) => p.usd_cents));
+  const paws = sum(shop.spent.map((x) => x.paws)), known = sum(shop.money.map((m) => m.n));
+  const places = [...shop.places].sort((a, b) => b.opened - a.opened || b.bought - a.bought || placeName(a.place).localeCompare(placeName(b.place), "en"));
+  const spent = shop.spent.map((x) => ({ ...x, name: spentName(x) })).sort((a, b) => b.paws - a.paws || a.name.localeCompare(b.name, "en"));
+  const checked = checkedWords(shop.refunds_checked_at, new Date(), sold + shop.refunded.n + shop.unknown_packs > 0);
+  const some = sold + shop.unknown_packs + shop.refunded.n + paws + sum(places.map((p) => p.opened + p.bought)) > 0;
+  return (
+    <Card wide title={title} sub={`Packs of paws sold for money, and what all paws were spent on. Test purchases are not counted. When someone deletes their account, all of it stays counted, but not the person.${ignores}`}
+          src={<><code>paw_purchases</code>; <code>paws_ledger</code>; the anonymous counter of shop openings.</>}
+          empty={some ? undefined : nothing}>
+      <div className={s.tiles}>
+        <Tile k="Sold for about" v={dollars(cents)} dd="at our US prices, the lower ones outside the USA and Europe; before Google's share and taxes" />
+        <Tile k="Packs sold" v={fmt(sold)} dd="those refunded later too" />
+        <Tile k="People who bought" v={fmt(shop.buyers)} dd="who still have an account" />
+        <Tile k="Bought a second time" v={fmt(shop.again)} dd="of them, two packs or more so far" />
+        <Tile k="Refunded" v={fmt(shop.refunded.n)} dd={`${dollars(shop.refunded.usd_cents)}, by the day of the refund`} />
+      </div>
+      <div className={s.lists}>
+        <ListTable name="Packs" head={["Pack", "Sold", "About"]} rows={shop.packs.map((p) => [packName(p.pack), p.sold, dollars(p.usd_cents)])} />
+        <ListTable name="Where they opened the shop" head={["Place", "Opened", "Bought"]} rows={places.map((p) => [placeName(p.place), p.opened, p.bought])} />
+        {known > 0 && (
+          <ListTable name={known < sold ? `What people paid (known for ${fmt(known)} of ${fmt(sold)} packs)` : "What people paid"} head={["Currency", "Packs", "Paid"]}
+                     rows={[...shop.money].sort((a, b) => Number(a.currency === "other") - Number(b.currency === "other") || b.n - a.n || a.currency.localeCompare(b.currency, "en")).map((m) => (m.currency === "other" ? ["Small countries", m.n, "not shown"] : [m.currency, m.n, paid(m.micros, m.currency)]))} />
+        )}
+      </div>
+      {checked && (
+        <p className={checked.late ? s.panel : s.sub} role={checked.late ? "alert" : undefined}>{`${checked.words}${checked.late ? " It should happen every day. If this stays for another day, something has stopped." : ""}`}</p>
+      )}
+      {shop.unknown_packs > 0 && (
+        <p className={s.panel} role="alert">{`${counted(shop.unknown_packs, "purchase was", "purchases were")} paid for a pack our server doesn't know. No paws were given. Compare the packs in Play Console with the server's list.`}</p>
+      )}
+      {paws > 0 && (
+        <>
+          <ListTable name="What the paws went to" head={["Item", "Paws", "Times"]} rows={spent.map((x) => [x.name, x.paws, x.times])} bar={1} />
+          <p className={s.note}>{`Of these ${counted(paws, "paw", "paws")}, ${fmt(shop.spent_from_packs)} ${shop.spent_from_packs === 1 ? "was" : "were"} bought and ${fmt(paws - shop.spent_from_packs)} came from check-ins and gifts. Earned and given paws are used first.`}</p>
+        </>
+      )}
+    </Card>
   );
 }
 

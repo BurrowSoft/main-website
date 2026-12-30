@@ -19,7 +19,8 @@ let change = asIs;
 let ownerDay = false;
 vi.mock("@/lib/admin/dashboard/fixtures", async (original) => {
   const { dashboardFixture } = await original<typeof import("@/lib/admin/dashboard/fixtures")>();
-  return { dashboardFixture: (req: Parameters<typeof dashboardFixture>[0]) => change(dashboardFixture(req, ownerDay)) };
+  // Without the shop: its card has a test file of its own (shop.test.tsx).
+  return { dashboardFixture: (req: Parameters<typeof dashboardFixture>[0]) => change({ ...dashboardFixture(req, ownerDay), shop: undefined }) };
 });
 
 beforeEach(() => {
@@ -789,6 +790,27 @@ describe("with the owner's day", () => {
       const part = card(await html("1"), "Paws earned, given and spent today");
       expect(part).not.toContain("Nothing so far today.");
       expect(tips(part)).toEqual(["Earned: 0", "Given: 3", "Spent: 0"]);
+    });
+
+    const packs = (rows: { day: string; bought: number; refunded: number }[]) => (d: Dashboard): Dashboard => {
+      const p = paws(30, 3, 9)(d);
+      return { ...p, paws: { ...p.paws, packs: rows } };
+    };
+
+    it("bought paws: a line of their own, 0 on days without any, and what refunds took back in the table", async () => {
+      change = packs([{ day: "2026-12-24", bought: 60, refunded: 10 }]);
+      const part = card(await html("3"), "Paws earned, given, bought and spent per day");
+      expect(tips(part)).toEqual([["12-23", 0], ["12-24", 60], ["12-25", 0]].map(([day, n]) => `${day}: Earned 30 · Given 3 · Bought ${n} · Spent 9`));
+      expect([...part.matchAll(/stroke="var\((--s[0-9])\)"/g)].map((m) => m[1])).toEqual(["--s1", "--s3", "--s4", "--s2"]);
+      expect(part).toContain("<th>Day</th><th>Earned</th><th>Given</th><th>Bought</th><th>Spent</th><th>Taken back</th>");
+      expect([...part.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].slice(6, 12).map((m) => m[1])).toEqual(["2026-12-24", "30", "3", "60", "9", "10"]);
+    });
+
+    it("no pack sold yet: the card as it was", async () => {
+      change = packs([]);
+      const part = card(await html("1"), "Paws earned, given and spent today");
+      expect(tips(part)).toEqual(["Earned: 30", "Given: 3", "Spent: 9"]);
+      expect(part).not.toContain("Bought");
     });
   });
 
