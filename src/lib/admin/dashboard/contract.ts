@@ -76,6 +76,8 @@ export const BALANCE_BANDS = ["0", "1-3", "4-6", "7-10", "11-13", "14+"] as cons
 export const OLD_BALANCE_BANDS = ["0", "1-9", "10-49", "50+"] as const;
 export type Paws = {
   per_day: { day: string; earned: number; spent: number; gifted: number }[];
+  // Paws from packs, and those a refund took back: only days that had any. Not there before the shop.
+  packs?: { day: string; bought: number; refunded: number }[];
   // Only accounts with any ledger row.
   balances: Record<(typeof BALANCE_BANDS)[number], number> | Record<(typeof OLD_BALANCE_BANDS)[number], number>;
   // The people of active_countries, by the paws they had at the end of the range.
@@ -190,6 +192,7 @@ export function isDashboard(v: unknown): v is Dashboard {
     rows(pets.per_pet, (r) => isStr(r.pet) && PER_PET_KEYS.every((k) => isNum(r[k]))) &&
     isObj(paws) &&
     rows(paws.per_day, (r) => isDay(r.day) && isNum(r.earned) && isNum(r.spent) && isNum(r.gifted)) &&
+    (paws.packs === undefined || rows(paws.packs, (r) => isDay(r.day) && isNum(r.bought) && isNum(r.refunded))) &&
     (onlyNums(paws.balances, BALANCE_BANDS) || onlyNums(paws.balances, OLD_BALANCE_BANDS)) &&
     (paws.held === undefined || onlyNums(paws.held, BALANCE_BANDS)) &&
     isObj(installs) &&

@@ -119,6 +119,18 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
   const earned = d.paws.per_day.map((x) => x.earned);
   const given = d.paws.per_day.map((x) => x.gifted);
   const spent = d.paws.per_day.map((x) => x.spent);
+  // Bought paws have a line of their own from the first pack on.
+  const packDays = new Map((d.paws.packs ?? []).map((x) => [x.day, x]));
+  const fromPacks = d.paws.per_day.map((x) => packDays.get(x.day)?.bought ?? 0);
+  const takenBack = d.paws.per_day.map((x) => packDays.get(x.day)?.refunded ?? 0);
+  const withPacks = packDays.size > 0;
+  const pawLines: { name: string; color: string; values: number[] }[] = [
+    { name: "Earned", color: "--s1", values: earned },
+    { name: "Given", color: "--s3", values: given },
+    ...(withPacks ? [{ name: "Bought", color: "--s4", values: fromPacks }] : []),
+    { name: "Spent", color: "--s2", values: spent },
+  ];
+  const pawTitle = withPacks ? "Paws earned, given, bought and spent" : "Paws earned, given and spent";
   const owned = byPet(d.pets.owned);
   const starter = byPet(d.pets.owned.filter((o) => o.how === "starter"));
   // These came with the database's clock: without them in the answer, their tile and cards aren't there, and the words are
@@ -258,13 +270,16 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
             <HBars rows={wanted} color="--s2" />
           </Card>
 
-          <Card title={oneDay ? `Paws earned, given and spent ${words.title}` : "Paws earned, given and spent per day"} sub={`Given = paws from us: 3 for each new account's first pet, and once 3 for each older account. Paws started on 23 Dec 2026.${clock ? "" : " Days are UTC."}${ignores}`}
+          <Card title={`${pawTitle} ${oneDay ? words.title : "per day"}`} sub={`Given = paws from us: 3 for each new account's first pet, and once 3 for each older account. Paws started on 23 Dec 2026.${withPacks ? " Bought = paws from packs; a refund takes back the ones not used yet (in the table)." : ""}${clock ? "" : " Days are UTC."}${ignores}`}
                 src={<><code>paws_ledger.kind</code> (earn / gift, legacy_gift / spend), <code>amount</code>.</>}
-                legend={oneDay ? undefined : [["Earned", "--s1"], ["Given", "--s3"], ["Spent", "--s2"]]}
-                empty={nothing(...earned, ...given, ...spent)}
-                table={{ head: ["Day", "Earned", "Given", "Spent"], rows: d.paws.per_day.map((x) => [x.day, x.earned, x.gifted, x.spent]) }}>
-            {oneDay ? <HBars rows={[["Earned", sum(earned)], ["Given", sum(given)], ["Spent", sum(spent)]]} colors={["--s1", "--s3", "--s2"]} />
-              : <Lines cats={d.paws.per_day.map((x) => md(x.day))} series={[{ name: "Earned", color: "--s1", values: earned }, { name: "Given", color: "--s3", values: given }, { name: "Spent", color: "--s2", values: spent }]} every={every} />}
+                legend={oneDay ? undefined : pawLines.map((x) => [x.name, x.color])}
+                empty={nothing(...pawLines.flatMap((x) => x.values), ...takenBack)}
+                table={{
+                  head: ["Day", ...pawLines.map((x) => x.name), ...(withPacks ? ["Taken back"] : [])],
+                  rows: d.paws.per_day.map((x, i) => [x.day, ...pawLines.map((l) => l.values[i] ?? 0), ...(withPacks ? [takenBack[i] ?? 0] : [])]),
+                }}>
+            {oneDay ? <HBars rows={pawLines.map((x) => [x.name, sum(x.values)])} colors={pawLines.map((x) => x.color)} />
+              : <Lines cats={d.paws.per_day.map((x) => md(x.day))} series={pawLines} every={every} />}
           </Card>
 
           {held && (

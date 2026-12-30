@@ -38,6 +38,9 @@ describe("the shop's key", () => {
     expect(answer.shop).toBeDefined();
     expect(isDashboard(answer)).toBe(true);
     expect(isDashboard({ ...answer, shop: undefined })).toBe(true);
+    const packs = (rows: unknown) => isDashboard({ ...answer, paws: { ...answer.paws, packs: rows } });
+    expect([[], [{ day: "2026-12-24", bought: 1, refunded: 0 }]].map(packs)).toEqual([true, true]);
+    expect([null, [{ day: "2026-12-24", bought: "1", refunded: 0 }], [{ day: "2026-12-24", bought: 1 }]].map(packs)).toEqual([false, false, false]);
   });
 
   it("with a part missing or of another type, the whole answer is refused", () => {
