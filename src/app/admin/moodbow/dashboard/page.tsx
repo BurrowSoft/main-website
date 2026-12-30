@@ -413,7 +413,7 @@ function Buying({ shop, title, ignores, nothing }: { shop: Shop; title: string; 
   const paws = sum(shop.spent.map((x) => x.paws)), known = sum(shop.money.map((m) => m.n));
   const places = [...shop.places].sort((a, b) => b.opened - a.opened || b.bought - a.bought || placeName(a.place).localeCompare(placeName(b.place), "en"));
   const spent = shop.spent.map((x) => ({ ...x, name: spentName(x) })).sort((a, b) => b.paws - a.paws || a.name.localeCompare(b.name, "en"));
-  const checked = checkedWords(shop.refunds_checked_at, new Date());
+  const checked = checkedWords(shop.refunds_checked_at, new Date(), sold + shop.refunded.n + shop.unknown_packs > 0);
   const some = sold + shop.unknown_packs + shop.refunded.n + paws + sum(places.map((p) => p.opened + p.bought)) > 0;
   return (
     <Card wide title={title} sub={`Packs of paws sold for money, and what all paws were spent on. Test purchases are not counted. When someone deletes their account, all of it stays counted, but not the person.${ignores}`}
@@ -434,7 +434,9 @@ function Buying({ shop, title, ignores, nothing }: { shop: Shop; title: string; 
                      rows={[...shop.money].sort((a, b) => Number(a.currency === "other") - Number(b.currency === "other") || b.n - a.n || a.currency.localeCompare(b.currency, "en")).map((m) => (m.currency === "other" ? ["Small countries", m.n, "not shown"] : [m.currency, m.n, paid(m.micros, m.currency)]))} />
         )}
       </div>
-      <p className={checked.late ? s.panel : s.sub} role={checked.late ? "alert" : undefined}>{`${checked.words}${checked.late ? " It should happen every day: something has stopped." : ""}`}</p>
+      {checked && (
+        <p className={checked.late ? s.panel : s.sub} role={checked.late ? "alert" : undefined}>{`${checked.words}${checked.late ? " It should happen every day. If this stays for another day, something has stopped." : ""}`}</p>
+      )}
       {shop.unknown_packs > 0 && (
         <p className={s.panel} role="alert">{`${counted(shop.unknown_packs, "purchase was", "purchases were")} paid for a pack our server doesn't know. No paws were given. Compare the packs in Play Console with the server's list.`}</p>
       )}

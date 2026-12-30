@@ -34,9 +34,11 @@ export function spentName({ kind, id, name, what }: Shop["spent"][number]): stri
   return `${what === "object" ? "Object" : "Wearable"}: ${name} (${pet})`;
 }
 
-// How long ago the refunds were last read, and whether that is too long: it should happen every day.
-export function checkedWords(at: string | null, now: Date): { words: string; late: boolean } {
-  if (at === null) return { words: "Refunds at Google have never been checked.", late: true };
+// How long ago the refunds were last read, and whether that is too long. It happens at most once a day, and only when a buy, a
+// restore or a message from the store reaches the server: with few of those, two days can pass with nothing wrong. Before the
+// first pack nothing is checked at all, so there is nothing to say.
+export function checkedWords(at: string | null, now: Date, bought: boolean): { words: string; late: boolean } | null {
+  if (at === null) return bought ? { words: "Refunds at Google have never been checked.", late: true } : null;
   const hours = Math.max(0, Math.floor((now.getTime() - Date.parse(at)) / 3_600_000));
   const ago = hours < 1 ? "less than an hour ago" : hours < 48 ? `${hours} ${hours === 1 ? "hour" : "hours"} ago` : `${Math.floor(hours / 24)} days ago`;
   return { words: `Refunds at Google were last checked ${ago}.`, late: hours >= 48 };

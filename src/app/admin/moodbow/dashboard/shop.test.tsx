@@ -116,6 +116,20 @@ describe("what people buy", () => {
       const part = await card();
       expect(part).toContain(words);
       expect(part).toContain('role="alert"');
+      expect(part).toContain("If this stays for another day, something has stopped.");
+    }
+  });
+
+  it("never checked: no word about it until a pack was sold, refunded or paid for without being known", async () => {
+    const spent = [{ kind: "pet" as const, id: "bo", name: null, what: null, paws: 3, times: 1 }];
+    shop = { ...NONE, spent };
+    const first = await card();
+    expect(first).toContain("What the paws went to");
+    expect(first).not.toContain('role="alert"');
+    expect(first).not.toContain("Refunds at Google");
+    for (const x of [{ packs: [{ pack: "paws_10", sold: 1, usd_cents: 399 }] }, { refunded: { n: 1, usd_cents: 399 } }, { unknown_packs: 1 }]) {
+      shop = { ...NONE, spent, ...x } as Shop;
+      expect(await card()).toContain('role="alert">Refunds at Google have never been checked.');
     }
   });
 
