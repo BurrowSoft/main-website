@@ -431,7 +431,7 @@ function Buying({ shop, title, ignores, nothing }: { shop: Shop; title: string; 
         <ListTable name="Where they opened the shop" head={["Place", "Opened", "Bought"]} rows={places.map((p) => [placeName(p.place), p.opened, p.bought])} />
         {known > 0 && (
           <ListTable name={known < sold ? `What people paid (known for ${fmt(known)} of ${fmt(sold)} packs)` : "What people paid"} head={["Currency", "Packs", "Paid"]}
-                     rows={[...shop.money].sort((a, b) => b.n - a.n || a.currency.localeCompare(b.currency, "en")).map((m) => [m.currency, m.n, paid(m.micros, m.currency)])} />
+                     rows={[...shop.money].sort((a, b) => Number(a.currency === "other") - Number(b.currency === "other") || b.n - a.n || a.currency.localeCompare(b.currency, "en")).map((m) => (m.currency === "other" ? ["Small countries", m.n, "not shown"] : [m.currency, m.n, paid(m.micros, m.currency)]))} />
         )}
       </div>
       <p className={checked.late ? s.panel : s.sub} role={checked.late ? "alert" : undefined}>{`${checked.words}${checked.late ? " It should happen every day: something has stopped." : ""}`}</p>

@@ -102,6 +102,7 @@ export type Shop = {
   // Every pack sold in the range, those refunded later too. usd_cents: our US price on the day of each, summed.
   packs: { pack: string; sold: number; usd_cents: number }[];
   // What people paid, in their own currency (micros: a millionth of it), only where the store told us. Never converted.
+  // "other": buyers from countries under the floor, without a sum (micros 0), as a rare currency would name the country.
   money: { currency: string; micros: number; n: number }[];
   buyers: number;
   // Those of the buyers who had two packs or more when the range ended.

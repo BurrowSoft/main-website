@@ -60,6 +60,8 @@ describe("what people buy", () => {
     expect(list(await card(), name)).toEqual(["Currency|Packs|Paid", "EUR|9|€28.71", "JPY|4|¥7,200"]);
     shop = { ...SHOP, money: [{ currency: "EUR", micros: 100_000_000, n: 42 }] };
     expect(await card()).toContain("<h4>What people paid</h4>");
+    shop = { ...SHOP, money: [{ currency: "other", micros: 0, n: 3 }, { currency: "JPY", micros: 1_800_000_000, n: 1 }] };
+    expect(list(await card(), "What people paid (known for 4 of 42 packs)")).toEqual(["Currency|Packs|Paid", "JPY|1|¥1,800", "Small countries|3|not shown"]);
     shop = { ...SHOP, money: [] };
     expect(await card()).not.toContain("What people paid");
   });
