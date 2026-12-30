@@ -1,6 +1,6 @@
 // Made-up totals for walking the page with no keys (ADMIN_SUGGESTIONS_FIXTURES=1, never on Production). The same
 // request always gives the same numbers. Nothing here is real data.
-import type { BackAfter, ComeBack, DashRequest, Dashboard, PerPet } from "./contract";
+import type { BackAfter, ComeBack, DashRequest, Dashboard, PerPet, Shop } from "./contract";
 
 // A small fixed-seed generator, so the numbers are stable between renders and tests.
 function rng(seed: number) {
@@ -50,6 +50,30 @@ function split(all: number, into: number, part = 4): number[] {
 function inCountries(people: number): { country: string; n: number }[] {
   const parts = split(people, COUNTRIES.length, 8);
   return COUNTRIES.map((country, i) => ({ country, n: parts[i] ?? 0 })).filter((c) => c.n > 0).sort((a, b) => b.n - a.n);
+}
+
+// The numbers of the sketch for 30 days, and that part of them for fewer or more days. The sums go by the rows, so the card
+// always adds up.
+function shopIn(days: number): Shop {
+  const part = (n: number) => Math.round((n * days) / 30);
+  const packs = ([["paws_10", 16, 299], ["paws_25", 19, 599], ["paws_60", 7, 1199]] as const).map(([pack, n, cents]) => ({ pack, sold: part(n), usd_cents: part(n) * cents }));
+  const sold = packs.reduce((a, p) => a + p.sold, 0);
+  // Every pack was bought from somewhere: the parts of the places are rounded, and the pets have what's left.
+  const others = ([["themes", 74, 12], ["scenario", 61, 9], ["room", 52, 4], ["paws", 40, 2], ["feelings", 22, 1], ["tones", 9, 0], ["plus", 6, 0]] as const)
+    .map(([place, opened, bought]) => ({ place, opened: part(opened), bought: Math.floor((bought * sold) / 42) }));
+  const places = [{ place: "pets", opened: part(118), bought: sold - others.reduce((a, p) => a + p.bought, 0) }, ...others].map((p) => ({ ...p, opened: Math.max(p.opened, p.bought) }));
+  const spent = ([
+    ["item", "unlock.theme.one", "First theme", "theme", 30, 9], ["pet", "fen", null, null, 14, 13], ["item", "unlock.backgrounds", "All scenarios", "unlock", 15, 11],
+    ["item", "unlock.theme.two", "Second theme", "theme", 30, 5], ["pet", "monkey", null, null, 14, 9], ["item", "unlock.feelings", "All feelings", "unlock", 30, 3],
+    ["item", "monkey.x.nearby", "Big ball", "object", 3, 14], ["item", "bo.color.2", "Mint", "color", 7, 5], ["item", "monkey.x.neck", "Red scarf", "wearable", 2, 9],
+    ["pet", "kuma", null, null, 7, 4], ["item", "unlock.tones", "All tones", "unlock", 30, 1], ["item", "fen.x.head", null, null, 2, 6],
+  ] as const).map(([kind, id, name, what, price, n]) => ({ kind, id, name, what, paws: price * part(n), times: part(n) })).filter((x) => x.times > 0);
+  const paid = [{ currency: "USD", n: packs[1]?.sold ?? 0, micros: (packs[1]?.usd_cents ?? 0) * 10_000 }, { currency: "EUR", n: part(9), micros: part(9) * 3_190_000 }, { currency: "JPY", n: part(4), micros: part(4) * 1_800_000_000 }];
+  const all = spent.reduce((a, x) => a + x.paws, 0);
+  return {
+    packs, money: paid.filter((m) => m.n > 0), buyers: Math.ceil(sold * 0.73), again: Math.floor(sold * 0.19), refunded: { n: part(1), usd_cents: part(1) * 599 },
+    places, spent, spent_from_packs: Math.floor(all * 0.64), refunds_checked_at: new Date(Date.now() - 5 * 3_600_000).toISOString(),
+  };
 }
 
 // ownerDay = false: the answer as it is before the clock, with none of the keys that came with it or after it.
@@ -206,6 +230,7 @@ export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
   const onScreen = split(perDay.reduce((a, b) => a + b, 0), PETS.length, 6);
   return {
     ...d,
+    shop: shopIn(ds.length),
     people: { ...d.people, new_per_day, clock: { offset_min: 540, from }, new_countries, trials_started, trials },
     activity: { ...d.activity, active_countries: inCountries(active), came_back },
     pets: { ...d.pets, got, in_use: PETS.map((pet, i) => ({ pet, n: onScreen[i] ?? 0 })).filter((p) => p.n > 0) },

@@ -5,11 +5,13 @@
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin/auth";
 import { loadRange } from "@/lib/admin/dashboard/client";
-import { BACK_FLOOR, type Dashboard, type GotHow, type PerPetKey, type Platform, type Range, RANGES, offsetOf, platformOf } from "@/lib/admin/dashboard/contract";
+import { BACK_FLOOR, type Dashboard, type GotHow, type PerPetKey, type Platform, type Range, RANGES, type Shop, offsetOf, platformOf } from "@/lib/admin/dashboard/contract";
 import { petName } from "@/lib/admin/dashboard/pets";
+import { checkedWords, dollars, packName, paid, placeName, spentName } from "@/lib/admin/dashboard/shop";
 import { average, balanceRows, counted, counterNote, rangeWords } from "@/lib/admin/dashboard/words";
 import { SignOutButton } from "../../suggestions/SignOutButton";
-import { BackTable, Card, fmt, HBars, HStack, Lines, VStack } from "./charts";
+import { BackTable, Card, fmt, HBars, HStack, Lines, ListTable, VStack } from "./charts";
+import { OrderBox } from "./order-box";
 import { Since } from "./since";
 import { Tip } from "./tip";
 import s from "./dashboard.module.css";
@@ -176,6 +178,9 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
         </div>
 
         <div className={s.grid}>
+          {d.shop && <Buying shop={d.shop} title={`What people buy (${words.title})`} ignores={ignores} nothing={words.nothing} />}
+          {d.shop && <OrderBox />}
+
           <Card title={oneDay ? `New people ${words.title}` : "New people per day"} sub={`People who still have an account, by the day they joined${clock ? "" : " (UTC)"}.${ignores}`}
                 src={<><code>auth.users.created_at</code>, split by <code>is_anonymous</code>.</>}
                 legend={oneDay ? undefined : [["Guest (no email)", "--s1"], ["With email", "--s2"]]}
@@ -384,6 +389,44 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
       </footer>
       <Tip />
     </>
+  );
+}
+
+// Packs of paws for money, and what paws, bought or earned, went to. Once the shop is there.
+function Buying({ shop, title, ignores, nothing }: { shop: Shop; title: string; ignores: string; nothing: string }) {
+  const sold = sum(shop.packs.map((p) => p.sold)), cents = sum(shop.packs.map((p) => p.usd_cents));
+  const paws = sum(shop.spent.map((x) => x.paws)), known = sum(shop.money.map((m) => m.n));
+  const places = [...shop.places].sort((a, b) => b.opened - a.opened || b.bought - a.bought || placeName(a.place).localeCompare(placeName(b.place), "en"));
+  const spent = shop.spent.map((x) => ({ ...x, name: spentName(x) })).sort((a, b) => b.paws - a.paws || a.name.localeCompare(b.name, "en"));
+  const checked = checkedWords(shop.refunds_checked_at, new Date());
+  const some = sold + shop.refunded.n + paws + sum(places.map((p) => p.opened + p.bought)) > 0;
+  return (
+    <Card wide title={title} sub={`Packs of paws sold for money, and what all paws were spent on. Test purchases are not counted. When someone deletes their account, all of it stays counted, but not the person.${ignores}`}
+          src={<><code>paw_purchases</code>; <code>paws_ledger</code>; the anonymous counter of shop openings.</>}
+          empty={some ? undefined : nothing}>
+      <div className={s.tiles}>
+        <Tile k="Sold for" v={dollars(cents)} dd="at US prices, before Google's share and taxes" />
+        <Tile k="Packs sold" v={fmt(sold)} dd="those refunded later too" />
+        <Tile k="People who bought" v={fmt(shop.buyers)} dd="who still have an account" />
+        <Tile k="Bought a second time" v={fmt(shop.again)} dd="of them, two packs or more so far" />
+        <Tile k="Refunded" v={fmt(shop.refunded.n)} dd={`${dollars(shop.refunded.usd_cents)}, by the day of the refund`} />
+      </div>
+      <div className={s.lists}>
+        <ListTable name="Packs" head={["Pack", "Sold", "At US prices"]} rows={shop.packs.map((p) => [packName(p.pack), p.sold, dollars(p.usd_cents)])} />
+        <ListTable name="Where they opened the shop" head={["Place", "Opened", "Bought"]} rows={places.map((p) => [placeName(p.place), p.opened, p.bought])} />
+        {known > 0 && (
+          <ListTable name={known < sold ? `What people paid (known for ${fmt(known)} of ${fmt(sold)} packs)` : "What people paid"} head={["Currency", "Packs", "Paid"]}
+                     rows={[...shop.money].sort((a, b) => b.n - a.n || a.currency.localeCompare(b.currency, "en")).map((m) => [m.currency, m.n, paid(m.micros, m.currency)])} />
+        )}
+      </div>
+      <p className={checked.late ? s.panel : s.sub} role={checked.late ? "alert" : undefined}>{`${checked.words}${checked.late ? " It should happen every day: something has stopped." : ""}`}</p>
+      {paws > 0 && (
+        <>
+          <ListTable name="What the paws went to" head={["Item", "Paws", "Times"]} rows={spent.map((x) => [x.name, x.paws, x.times])} bar={1} />
+          <p className={s.note}>{`Of these ${counted(paws, "paw", "paws")}, ${fmt(shop.spent_from_packs)} ${shop.spent_from_packs === 1 ? "was" : "were"} bought and ${fmt(paws - shop.spent_from_packs)} came from check-ins and gifts. Earned and given paws are used first.`}</p>
+        </>
+      )}
+    </Card>
   );
 }
 

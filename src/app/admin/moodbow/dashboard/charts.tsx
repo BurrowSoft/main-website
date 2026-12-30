@@ -24,9 +24,9 @@ export type Series = { name: string; color: string; values: number[] };
 
 // empty: there's nothing to draw, and these words say so in the chart's place.
 export function Card(props: { title: string; sub: string; src: ReactNode; legend?: [string, string][]; empty?: string;
-                              table?: { head: string[]; rows: (string | number)[][] }; children: ReactNode }) {
+                              table?: { head: string[]; rows: (string | number)[][] }; wide?: boolean; children: ReactNode }) {
   return (
-    <section className={s.card}>
+    <section className={props.wide ? `${s.card} ${s.wide}` : s.card}>
       <h3>{props.title}</h3>
       <p className={s.sub}>{props.sub}</p>
       {props.legend && !props.empty && (
@@ -170,6 +170,42 @@ export function BackTable({ days }: { days: ComeBack[] }) {
         <details className={s.before}>
           <summary>{`The ${counted(before.length, "day", "days")} before`}</summary>
           {table("The days before", before, false)}
+        </details>
+      )}
+    </div>
+  );
+}
+
+// A list with its numbers in columns: a name, then a number or words already written for each other column. bar: the rows have a
+// bar too, by that column. Past `most` rows, the rest are behind one closed line, in the same columns and to the same scale.
+export function ListTable({ name, head, rows, bar, most = 15 }: { name: string; head: string[]; rows: [string, ...(number | string)[]][]; bar?: number; most?: number }) {
+  const size = (r: (number | string)[]) => (bar === undefined ? 0 : Number(r[bar]));
+  const max = Math.max(1, ...rows.map(size));
+  const shown = rows.length > most + 1 ? rows.slice(0, most) : rows, rest = rows.slice(shown.length);
+  const table = (label: string, part: typeof rows) => (
+    <table className={bar === undefined ? s.list : `${s.list} ${s.withBar}`} aria-label={label}>
+      <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+      <tbody>
+        {part.map(([first, ...others]) => (
+          <tr key={first}>
+            <th scope="row">
+              <span>{first}</span>
+              {bar !== undefined && <i aria-hidden="true" style={{ width: pc((100 * size([first, ...others])) / max), background: "var(--s1)" }} />}
+            </th>
+            {others.map((x, i) => <td key={head[i + 1]}>{typeof x === "number" ? fmt(x) : x}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  return (
+    <div className={s.chart} data-chart>
+      <h4>{name}</h4>
+      {table(name, shown)}
+      {rest.length > 0 && (
+        <details className={s.before}>
+          <summary>{`The other ${fmt(rest.length)}`}</summary>
+          {table(`${name}: the others`, rest)}
         </details>
       )}
     </div>

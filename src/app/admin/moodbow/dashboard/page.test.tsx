@@ -19,7 +19,8 @@ let change = asIs;
 let ownerDay = false;
 vi.mock("@/lib/admin/dashboard/fixtures", async (original) => {
   const { dashboardFixture } = await original<typeof import("@/lib/admin/dashboard/fixtures")>();
-  return { dashboardFixture: (req: Parameters<typeof dashboardFixture>[0]) => change(dashboardFixture(req, ownerDay)) };
+  // Without the shop: its card has a test file of its own (shop.test.tsx).
+  return { dashboardFixture: (req: Parameters<typeof dashboardFixture>[0]) => change({ ...dashboardFixture(req, ownerDay), shop: undefined }) };
 });
 
 beforeEach(() => {

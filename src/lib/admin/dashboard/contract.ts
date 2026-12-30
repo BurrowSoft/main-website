@@ -3,8 +3,8 @@
 //   Request:  {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "platform"?: "android" | "ios"}, no other key;
 //             from <= to, at most 120 days counting both ends. No platform = all platforms (never null).
 //   Answer:   200 {people, activity, plus, pets, paws, installs, countries}; else {"error": <code>}.
-// The keys with a ? came later, in three migrations: clock, new_countries, trials_started and got first, then trials,
-// active_countries, in_use and held, then came_back. Without one the page leaves out what it draws, with no zero in its place.
+// The keys with a ? came later, in four migrations: clock, new_countries, trials_started and got first, then trials,
+// active_countries, in_use and held, then came_back, then shop. Without one the page leaves out what it draws, with no zero in its place.
 
 export const PLATFORMS = ["android", "ios"] as const;
 export type Platform = (typeof PLATFORMS)[number];
@@ -90,6 +90,33 @@ export type Installs = {
 // ISO-2 codes, plus "not set" and "other" (every country under the floor).
 export type Countries = { countries: { country: string; n: number }[]; floor: number };
 
+// Packs of paws sold for money, and what all paws were spent on, in the range. No test buyer is in any of it. What the
+// buyer of a pack did stays counted when they delete their account, and they are in neither buyers nor again.
+export const SPENT_KINDS = ["pet", "item"] as const;
+export type SpentKind = (typeof SPENT_KINDS)[number];
+export const SPENT_WHAT = ["wearable", "object", "color", "theme", "unlock"] as const;
+export type SpentWhat = (typeof SPENT_WHAT)[number];
+export type Shop = {
+  // Every pack sold in the range, those refunded later too. usd_cents: our US price on the day of each, summed.
+  packs: { pack: string; sold: number; usd_cents: number }[];
+  // What people paid, in their own currency (micros: a millionth of it), only where the store told us. Never converted.
+  money: { currency: string; micros: number; n: number }[];
+  buyers: number;
+  // Those of the buyers who had two packs or more when the range ended.
+  again: number;
+  // By the day of the refund, so the pack can be from before the range.
+  refunded: { n: number; usd_cents: number };
+  // opened: how often the shop was opened there, an anonymous counter of installs. bought: packs sold from there.
+  places: { place: string; opened: number; bought: number }[];
+  // name: the app's own English name of an item, sent by our server; null: it has none. what: worn or an object, a color, a theme,
+  // or something unlocked for all pets.
+  spent: { kind: SpentKind; id: string; name: string | null; what: SpentWhat | null; paws: number; times: number }[];
+  // How many of the spent paws were bought ones. Earned and given paws go first.
+  spent_from_packs: number;
+  // When Google's refunds were last read to the end; null: never. It lists them for 30 days, so a silent stop has to show.
+  refunds_checked_at: string | null;
+};
+
 export type Dashboard = {
   people: People;
   activity: Activity;
@@ -98,6 +125,7 @@ export type Dashboard = {
   paws: Paws;
   installs: Installs;
   countries: Countries;
+  shop?: Shop;
 };
 
 export const API_ERRORS = ["invalid_value", "unauthorized", "forbidden", "method_not_allowed", "rate_limited", "failed", "not_configured"] as const;
@@ -123,6 +151,15 @@ const onlyNums = (o: unknown, keys: readonly string[]) => nums(o, keys) && Objec
 const rows = (a: unknown, check: (r: Record<string, unknown>) => boolean) => Array.isArray(a) && a.every((r) => isObj(r) && check(r));
 const isClock = (v: unknown) => isObj(v) && isNum(v.offset_min) && (v.from === null || isDay(v.from));
 const isPlansAndStores = (v: unknown) => isObj(v) && nums(v.by_plan, ["yearly", "monthly", "other"]) && nums(v.by_store, ["play", "apple", "stripe"]);
+const isShop = (v: unknown) =>
+  isObj(v) &&
+  nums(v, ["buyers", "again", "spent_from_packs"]) &&
+  nums(v.refunded, ["n", "usd_cents"]) &&
+  (v.refunds_checked_at === null || (isStr(v.refunds_checked_at) && !Number.isNaN(Date.parse(v.refunds_checked_at)))) &&
+  rows(v.packs, (r) => isStr(r.pack) && nums(r, ["sold", "usd_cents"])) &&
+  rows(v.money, (r) => isStr(r.currency) && nums(r, ["micros", "n"])) &&
+  rows(v.places, (r) => isStr(r.place) && nums(r, ["opened", "bought"])) &&
+  rows(v.spent, (r) => (SPENT_KINDS as readonly unknown[]).includes(r.kind) && isStr(r.id) && (r.name === null || isStr(r.name)) && (r.what === null || (SPENT_WHAT as readonly unknown[]).includes(r.what)) && nums(r, ["paws", "times"]));
 const BACK_KEYS = ["new_users", ...BACK_AFTER.flatMap((n) => [`old_enough_${n}d`, `came_back_${n}d`])];
 
 export function isDashboard(v: unknown): v is Dashboard {
@@ -158,7 +195,8 @@ export function isDashboard(v: unknown): v is Dashboard {
     rows(installs.versions, (r) => (PLATFORMS as readonly unknown[]).includes(r.platform) && isStr(r.version) && isNum(r.n)) &&
     isObj(countries) &&
     rows(countries.countries, (r) => isStr(r.country) && isNum(r.n)) &&
-    isNum(countries.floor)
+    isNum(countries.floor) &&
+    (v.shop === undefined || isShop(v.shop))
   );
 }
 
