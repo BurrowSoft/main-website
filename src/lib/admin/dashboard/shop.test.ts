@@ -6,7 +6,7 @@ import { dollars, packName, paid, placeName, spentName } from "./shop";
 
 describe("the shop's words", () => {
   it("packs and places, and an unknown one as itself", () => {
-    expect(["paws_10", "paws_25", "paws_60", "gift_box"].map(packName)).toEqual(["10 paws", "25 paws", "60 paws", "gift_box"]);
+    expect(["paws_10", "paws_25", "paws_50", "paws_100", "gift_box"].map(packName)).toEqual(["10 paws", "25 paws", "50 paws", "100 paws", "gift_box"]);
     expect(["paws", "room", "scenario", "pets", "themes", "feelings", "tones", "plus", "other", "moonbase"].map(placeName))
       .toEqual(["Paw counter", "Room", "Scenarios", "Pets", "Themes", "Feelings", "Tone", "Plus page", "Somewhere else", "moonbase"]);
   });

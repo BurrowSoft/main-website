@@ -15,7 +15,7 @@ vi.mock("@/lib/admin/dashboard/fixtures", async (original) => {
 });
 
 const SHOP: Shop = {
-  packs: [{ pack: "paws_10", sold: 16, usd_cents: 4784 }, { pack: "paws_25", sold: 19, usd_cents: 11381 }, { pack: "paws_60", sold: 7, usd_cents: 8393 }],
+  packs: [{ pack: "paws_10", sold: 16, usd_cents: 4784 }, { pack: "paws_25", sold: 19, usd_cents: 11381 }, { pack: "paws_50", sold: 7, usd_cents: 6993 }],
   money: [{ currency: "JPY", micros: 7_200_000_000, n: 4 }, { currency: "EUR", micros: 28_710_000, n: 9 }],
   buyers: 31,
   again: 8,
@@ -23,9 +23,10 @@ const SHOP: Shop = {
   places: [{ place: "tones", opened: 9, bought: 0 }, { place: "pets", opened: 118, bought: 30 }, { place: "themes", opened: 74, bought: 12 }],
   spent: [{ kind: "item", id: "bo.color.2", name: "Mint", what: "color", paws: 35, times: 5 }, { kind: "item", id: "unlock.feelings", name: "All feelings", what: "unlock", paws: 90, times: 3 }, { kind: "pet", id: "fen", name: null, what: null, paws: 182, times: 13 }, { kind: "pet", id: "kuma", name: null, what: null, paws: 35, times: 5 }],
   spent_from_packs: 200,
+  unknown_packs: 0,
   refunds_checked_at: new Date(Date.now() - 5 * 3_600_000 - 60_000).toISOString(),
 };
-const NONE: Shop = { packs: [], money: [], buyers: 0, again: 0, refunded: { n: 0, usd_cents: 0 }, places: [], spent: [], spent_from_packs: 0, refunds_checked_at: null };
+const NONE: Shop = { packs: [], money: [], buyers: 0, again: 0, refunded: { n: 0, usd_cents: 0 }, places: [], spent: [], spent_from_packs: 0, unknown_packs: 0, refunds_checked_at: null };
 
 beforeEach(() => {
   shop = SHOP;
@@ -44,13 +45,13 @@ const list = (part: string, name: string) =>
 describe("what people buy", () => {
   it("the five numbers, each saying what it counts", async () => {
     const part = await card();
-    for (const tile of ["Sold for|$245.58|at US prices, before Google's share and taxes", "Packs sold|42|those refunded later too", "People who bought|31|who still have an account",
+    for (const tile of ["Sold for|$231.58|at US prices, before Google's share and taxes", "Packs sold|42|those refunded later too", "People who bought|31|who still have an account",
       "Bought a second time|8|of them, two packs or more so far", "Refunded|1|$5.99, by the day of the refund"]) expect(words(part)).toContain(tile);
   });
 
   it("the packs in the answer's order, and the places by how often the shop was opened there", async () => {
     const part = await card();
-    expect(list(part, "Packs")).toEqual(["Pack|Sold|At US prices", "10 paws|16|$47.84", "25 paws|19|$113.81", "60 paws|7|$83.93"]);
+    expect(list(part, "Packs")).toEqual(["Pack|Sold|At US prices", "10 paws|16|$47.84", "25 paws|19|$113.81", "50 paws|7|$69.93"]);
     expect(list(part, "Where they opened the shop")).toEqual(["Place|Opened|Bought", "Pets|118|30", "Themes|74|12", "Tone|9|0"]);
   });
 
@@ -114,6 +115,16 @@ describe("what people buy", () => {
       expect(part).toContain(words);
       expect(part).toContain('role="alert"');
     }
+  });
+
+  it("a paid pack our server doesn't know is an alert, never silent, also when nothing else was sold", async () => {
+    expect(await card()).not.toContain("doesn&#x27;t know");
+    for (const base of [SHOP, NONE]) {
+      shop = { ...base, unknown_packs: 2, refunds_checked_at: SHOP.refunds_checked_at };
+      expect(await card()).toMatch(/role="alert">2 purchases were paid for a pack our server doesn&#x27;t know\. No paws were given\./);
+    }
+    shop = { ...SHOP, unknown_packs: 1 };
+    expect(await card()).toContain("1 purchase was paid for a pack");
   });
 
   it("until the database has it, there's no card and no word about it", async () => {

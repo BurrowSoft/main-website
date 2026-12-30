@@ -399,7 +399,7 @@ function Buying({ shop, title, ignores, nothing }: { shop: Shop; title: string; 
   const places = [...shop.places].sort((a, b) => b.opened - a.opened || b.bought - a.bought || placeName(a.place).localeCompare(placeName(b.place), "en"));
   const spent = shop.spent.map((x) => ({ ...x, name: spentName(x) })).sort((a, b) => b.paws - a.paws || a.name.localeCompare(b.name, "en"));
   const checked = checkedWords(shop.refunds_checked_at, new Date());
-  const some = sold + shop.refunded.n + paws + sum(places.map((p) => p.opened + p.bought)) > 0;
+  const some = sold + shop.unknown_packs + shop.refunded.n + paws + sum(places.map((p) => p.opened + p.bought)) > 0;
   return (
     <Card wide title={title} sub={`Packs of paws sold for money, and what all paws were spent on. Test purchases are not counted. When someone deletes their account, all of it stays counted, but not the person.${ignores}`}
           src={<><code>paw_purchases</code>; <code>paws_ledger</code>; the anonymous counter of shop openings.</>}
@@ -420,6 +420,9 @@ function Buying({ shop, title, ignores, nothing }: { shop: Shop; title: string; 
         )}
       </div>
       <p className={checked.late ? s.panel : s.sub} role={checked.late ? "alert" : undefined}>{`${checked.words}${checked.late ? " It should happen every day: something has stopped." : ""}`}</p>
+      {shop.unknown_packs > 0 && (
+        <p className={s.panel} role="alert">{`${counted(shop.unknown_packs, "purchase was", "purchases were")} paid for a pack our server doesn't know. No paws were given. Compare the packs in Play Console with the server's list.`}</p>
+      )}
       {paws > 0 && (
         <>
           <ListTable name="What the paws went to" head={["Item", "Paws", "Times"]} rows={spent.map((x) => [x.name, x.paws, x.times])} bar={1} />

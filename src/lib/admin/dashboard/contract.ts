@@ -113,6 +113,8 @@ export type Shop = {
   spent: { kind: SpentKind; id: string; name: string | null; what: SpentWhat | null; paws: number; times: number }[];
   // How many of the spent paws were bought ones. Earned and given paws go first.
   spent_from_packs: number;
+  // Paid receipts for a pack that isn't on the server's list: they got no paws, and somebody has to look.
+  unknown_packs: number;
   // When Google's refunds were last read to the end; null: never. It lists them for 30 days, so a silent stop has to show.
   refunds_checked_at: string | null;
 };
@@ -153,7 +155,7 @@ const isClock = (v: unknown) => isObj(v) && isNum(v.offset_min) && (v.from === n
 const isPlansAndStores = (v: unknown) => isObj(v) && nums(v.by_plan, ["yearly", "monthly", "other"]) && nums(v.by_store, ["play", "apple", "stripe"]);
 const isShop = (v: unknown) =>
   isObj(v) &&
-  nums(v, ["buyers", "again", "spent_from_packs"]) &&
+  nums(v, ["buyers", "again", "spent_from_packs", "unknown_packs"]) &&
   nums(v.refunded, ["n", "usd_cents"]) &&
   (v.refunds_checked_at === null || (isStr(v.refunds_checked_at) && !Number.isNaN(Date.parse(v.refunds_checked_at)))) &&
   rows(v.packs, (r) => isStr(r.pack) && nums(r, ["sold", "usd_cents"])) &&
