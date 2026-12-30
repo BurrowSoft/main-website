@@ -80,11 +80,12 @@
 .many .bar { min-height: 20px; break-inside: avoid; }
 .many .track i { height: 12px; }
 /* The new people who came back: a table as wide as its card, on a phone too. Its columns are fixed parts of that width, so the
-   days before line up with the last ones, and what doesn't fit in a cell goes on in a second line of it, never out of the card. */
+   days before line up with the last ones, and what doesn't fit in a cell goes on in a second line of it, never out of the card.
+   Every cell but the first keeps 5 px free on its left, so two numbers never touch on a narrow phone. */
 .back { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; line-height: 1.3; font-variant-numeric: tabular-nums; color: var(--ink); }
-.back th, .back td { width: 22%; padding: 4px 0; text-align: right; vertical-align: top; font-weight: 400; border-top: 1px solid var(--grid); }
-.back th:first-child { width: 18%; text-align: left; }
-.back th:nth-child(2) { width: 16%; }
+.back th, .back td { width: 24%; padding: 4px 0 4px 5px; text-align: right; vertical-align: top; font-weight: 400; border-top: 1px solid var(--grid); }
+.back th:first-child { width: 15%; padding-left: 0; text-align: left; }
+.back th:nth-child(2) { width: 13%; }
 .back thead th { border-top: 0; vertical-align: bottom; color: var(--ink-2); }
 .back tfoot th, .back tfoot td { border-top-color: var(--axis); font-weight: 600; }
 .back .noNumber { color: var(--ink-2); }
