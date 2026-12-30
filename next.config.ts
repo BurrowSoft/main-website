@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/[locale]/opengraph-image": ["./public/brand/logo-no-text-dark.png", "./public/brand/solvymed/*.png", "./public/brand/moodbow/*.svg"],
     "/[locale]/websites/opengraph-image": ["./public/favicon.ico"],
+    // The lease PDF's fonts.
+    "/api/lease": ["./assets/lease/*.ttf"],
   },
   async headers() {
     return [
