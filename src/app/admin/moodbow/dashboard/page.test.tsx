@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { remembered } from "@/lib/admin/dashboard/client";
-import type { Clock, DashRequest, Dashboard } from "@/lib/admin/dashboard/contract";
+import type { Clock, ComeBack, DashRequest, Dashboard } from "@/lib/admin/dashboard/contract";
 import { dashboardFixture } from "@/lib/admin/dashboard/fixtures";
 import { PET_NAMES } from "@/lib/admin/dashboard/pets";
 import DashboardPage from "./page";
@@ -60,6 +60,8 @@ const chosen = (out: string) => [...out.matchAll(/<a [^>]*aria-current="true"[^>
 const oneDay = (day: string) => [`New people ${day}`, `Active people ${day}`, `Pets people want (${day})`, `Paws earned, given and spent ${day}`, `Plus started from a pet (${day})`, `First-run steps (${day})`, `App versions in use (${day})`];
 const moreDays = (n: number) => ["New people per day", "Active people per day", `Pets people want (last ${n} days)`, "Paws earned, given and spent per day", `Plus started from a pet (last ${n} days)`, `First-run steps (last ${n} days)`, `App versions in use (last ${n} days)`];
 const WEEKLY = "Weekly active and returning";
+// The one card that is a table itself: nothing is drawn in it, and it has no second table to open.
+const BACK = "New people who came back";
 const NOW = ["Plus right now, by plan", "Plus right now, by store", "Pets owned, all so far", "Starter pet picks, all so far", "Paws people hold now", "Where people are, all accounts"];
 
 describe("the two parts", () => {
@@ -274,8 +276,8 @@ describe("with the owner's day", () => {
     remembered.offset = 0;
   });
 
-  const oneDay = (day: string) => [`New people ${day}`, `Where new people are (${day})`, `Active people ${day}`, `Where active people are (${day})`, `Starter pet picks (${day})`, `Pets people got with paws (${day})`, `Pets in use (${day})`, `Pets people want (${day})`, `Paws earned, given and spent ${day}`, `Paws active people hold (${day})`, `Free trials started (${day}), by plan`, `Free trials started (${day}), by store`, `Plus started from a pet (${day})`, `First-run steps (${day})`, `App versions in use (${day})`];
-  const moreDays = (n: number) => ["New people per day", `Where new people are (last ${n} days)`, "Active people per day", `Where active people are (last ${n} days)`, `Starter pet picks (last ${n} days)`, `Pets people got with paws (last ${n} days)`, `Pets in use per day (last ${n} days)`, `Pets people want (last ${n} days)`, "Paws earned, given and spent per day", `Paws active people hold (last ${n} days)`, `Free trials started (last ${n} days), by plan`, `Free trials started (last ${n} days), by store`, `Plus started from a pet (last ${n} days)`, `First-run steps (last ${n} days)`, `App versions in use (last ${n} days)`];
+  const oneDay = (day: string) => [`New people ${day}`, `Where new people are (${day})`, BACK, `Active people ${day}`, `Where active people are (${day})`, `Starter pet picks (${day})`, `Pets people got with paws (${day})`, `Pets in use (${day})`, `Pets people want (${day})`, `Paws earned, given and spent ${day}`, `Paws active people hold (${day})`, `Free trials started (${day}), by plan`, `Free trials started (${day}), by store`, `Plus started from a pet (${day})`, `First-run steps (${day})`, `App versions in use (${day})`];
+  const moreDays = (n: number) => ["New people per day", `Where new people are (last ${n} days)`, BACK, "Active people per day", `Where active people are (last ${n} days)`, `Starter pet picks (last ${n} days)`, `Pets people got with paws (last ${n} days)`, `Pets in use per day (last ${n} days)`, `Pets people want (last ${n} days)`, "Paws earned, given and spent per day", `Paws active people hold (last ${n} days)`, `Free trials started (last ${n} days), by plan`, `Free trials started (last ${n} days), by store`, `Plus started from a pet (last ${n} days)`, `First-run steps (last ${n} days)`, `App versions in use (last ${n} days)`];
 
   it.each([
     ["1", "Active people", oneDay("today")],
@@ -284,17 +286,18 @@ describe("with the owner's day", () => {
     ["7", "Active people per day", [...moreDays(7), WEEKLY]],
     ["30", "Active people per day", [...moreDays(30), WEEKLY]],
     ["90", "Active people per day", [...moreDays(90), WEEKLY]],
-  ])("days=%s: every card and tile in its place, each with its chart and table, and the totals as they were", async (days, people, cards) => {
+  ])("days=%s: every card and tile in its place, each with its chart and table but the one that is a table, and the totals as they were", async (days, people, cards) => {
     const out = await html(days);
     const { picked, now } = parts(out);
     expect(out).not.toMatch(/<details[^>]* open/);
     expect(charts(picked)).toHaveLength(cards.length);
-    expect(picked.split("<summary>Table view</summary>")).toHaveLength(cards.length + 1);
+    expect(picked.split("<summary>Table view</summary>")).toHaveLength(cards.length);
+    expect(card(picked, BACK)).not.toContain("Table view");
     expect(titles(picked)).toEqual(cards);
     expect(tiles(picked).map((t) => t[0])).toEqual(["New people", people, "Paws earned", "Free trials started"]);
     expect(titles(now)).toEqual(NOW);
     expect(tiles(now).map((t) => t[0])).toEqual(["People with an account", "Plus", ...(days === "yesterday" ? [] : ["Active this week"])]);
-    for (const c of charts(picked)) expect(c).toMatch(DRAWN);
+    for (const c of charts(picked).filter((c) => c !== charts(card(picked, BACK))[0])) expect(c).toMatch(DRAWN);
   });
 
   it("the days are the owner's: at 01:00 on the 26th there, Today is the 26th, and the next view is the same", async () => {
@@ -530,12 +533,141 @@ describe("with the owner's day", () => {
     }
   });
 
-  describe("the four keys that came after the clock", () => {
+  describe("new people who came back", () => {
+    // A row of the answer: who joined, then how many of them were old enough for day 1, 3 and 7, and how many came back.
+    type Pair = [old: number, back: number];
+    const day = (d: string, new_users: number, one: Pair, three: Pair, seven: Pair): ComeBack => ({
+      day: `2026-12-${d}`, new_users, old_enough_1d: one[0], came_back_1d: one[1], old_enough_3d: three[0], came_back_3d: three[1], old_enough_7d: seven[0], came_back_7d: seven[1],
+    });
+    const answer = (came_back: ComeBack[]) => (d: Dashboard): Dashboard => ({ ...d, activity: { ...d.activity, came_back } });
+    const lines = (part: string) => [...part.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((m) => [...m[1]!.matchAll(/<t[hd][^>]*>([^<]*)</g)].map((c) => c[1]).join(" | "));
+    const HEAD = "Day | New | 1 day later | 3 days later | 7 days later";
+    const back = async (days: string, platform?: string) => card(parts(await html(days, platform)).picked, BACK);
+
+    it("a row a day, the newest first: how many and what part, too early until all of a day's people are old enough, too few under five, and the average of the days with numbers", async () => {
+      change = answer([
+        day("19", 10, [10, 3], [10, 2], [0, 0]),
+        day("20", 0, [0, 0], [0, 0], [0, 0]),
+        day("21", 300, [300, 1], [300, 0], [0, 0]),
+        day("22", 5, [5, 5], [4, 2], [0, 0]),
+        day("23", 6, [6, 1], [0, 0], [0, 0]),
+        day("24", 5, [2, 1], [0, 0], [0, 0]),
+        day("25", 2, [0, 0], [0, 0], [0, 0]),
+      ]);
+      expect(lines(await back("7"))).toEqual([
+        HEAD,
+        "12-25 | 2 | too early | too early | too early",
+        "12-24 | 5 | too early | too early | too early",
+        "12-23 | 6 | 1 (17%) | too early | too early",
+        "12-22 | 5 | 5 (100%) | too early | too early",
+        "12-21 | 300 | 1 (&lt;1%) | 0 (0%) | too early",
+        "12-20 | 0 | – | – | –",
+        "12-19 | 10 | 3 (30%) | 2 (20%) | too early",
+        // 10 of 321, and 2 of 310: everyone who joined on those days together, not the days' own parts, and no day that's too early.
+        "Average of the days shown | 3% | 1% | too early",
+      ]);
+    });
+
+    it("four new people and five side by side: the four are only counted as new, and nothing of them is in the average", async () => {
+      change = answer([day("23", 5, [5, 1], [0, 0], [0, 0]), day("24", 4, [4, 4], [0, 0], [0, 0]), day("25", 4, [0, 0], [0, 0], [0, 0])]);
+      const out = await back("3");
+      expect(lines(out)).toEqual([
+        HEAD,
+        // Too early comes first: it can still be five by the end of today.
+        "12-25 | 4 | too early | too early | too early",
+        "12-24 | 4 | too few | too early | too early",
+        "12-23 | 5 | 1 (20%) | too early | too early",
+        "Average of the days shown | 20% | too early | too early",
+      ]);
+    });
+
+    it("only days with fewer than five: no percentage anywhere, and the last line says too few, or too early while one of them is", async () => {
+      const small = (d: string, n: number, seven: Pair) => day(d, n, [n, n], [n, 1], seven);
+      change = answer([small("14", 4, [4, 3]), small("15", 1, [1, 1]), day("16", 0, [0, 0], [0, 0], [0, 0]), small("17", 3, [0, 0])]);
+      const out = await back("7");
+      expect(lines(out)).toEqual([
+        HEAD,
+        "12-17 | 3 | too few | too few | too early",
+        "12-16 | 0 | – | – | –",
+        "12-15 | 1 | too few | too few | too few",
+        "12-14 | 4 | too few | too few | too few",
+        "Average of the days shown | too few | too few | too early",
+      ]);
+      expect(out).not.toContain("%");
+    });
+
+    it("one day is one row with no average, and today is always too early, never a 0", async () => {
+      for (const days of ["1", "yesterday"]) {
+        const out = await back(days);
+        expect(lines(out), days).toHaveLength(2);
+        expect(lines(out)[1], days).toMatch(/^12-2[45] \| \d+ \| too early \| too early \| too early$/);
+        expect(text(out), days).not.toContain("average");
+      }
+    });
+
+    it("every day of the range has its row, once: all in sight up to 30 days, of 90 the last 30, and the 60 before behind a closed line", async () => {
+      for (const n of [3, 7, 30, 90]) {
+        const out = await back(String(n));
+        const [last = "", before = ""] = out.split("<details");
+        const rows = (part: string) => lines(part).filter((l) => /^\d\d-\d\d \|/.test(l)).map((l) => l.slice(0, 5));
+        const all = Array.from({ length: n }, (_, i) => new Date(Date.UTC(2026, 11, 25 - i)).toISOString().slice(5, 10));
+        expect(rows(last), String(n)).toEqual(all.slice(0, 30));
+        expect(rows(before), String(n)).toEqual(all.slice(30));
+        expect(lines(last).at(-1), String(n)).toMatch(/^Average of the days shown \| \d+% \| (\d+%|too early) \| (\d+%|too early)$/);
+        expect(before.includes("><summary>The 60 days before</summary>"), String(n)).toBe(n === 90);
+        expect(before, String(n)).not.toMatch(/^[^>]* open|Average/);
+      }
+    });
+
+    it("the average is of the whole range, the days behind the line too", async () => {
+      // 10 new people a day: of the last 30 days nobody came back, of the 60 before everybody.
+      change = (d) => answer(d.activity.came_back!.map(({ day }, i): ComeBack => {
+        const n = i < 60 ? 10 : 0;
+        return { day, new_users: 10, old_enough_1d: 10, came_back_1d: n, old_enough_3d: 10, came_back_3d: n, old_enough_7d: 10, came_back_7d: n };
+      }))(d);
+      expect(lines((await back("90")).split("<details")[0]!).at(-1)).toBe("Average of the days shown | 67% | 67% | 67%");
+    });
+
+    it("until the database has it, the page is the same but for that card: no gap and no error, for every range", async () => {
+      for (const days of ["1", "yesterday", "3", "7", "30", "90"]) {
+        change = asIs;
+        const whole = await html(days), section = `${card(whole, BACK)}</section>`;
+        expect(section, days).toContain(BACK);
+        change = (d) => ({ ...d, activity: { ...d.activity, came_back: undefined } });
+        const without = await html(days);
+        expect(without, days).toBe(whole.replace(section, ""));
+        expect(without, days).not.toMatch(/came back<|role="alert"|undefined|NaN/);
+      }
+    });
+
+    it("nobody new: the card says so, with no table", async () => {
+      change = answer([day("25", 0, [0, 0], [0, 0], [0, 0])]);
+      const out = await back("1");
+      expect(out).toContain(">Nothing so far today.</p>");
+      expect(out).not.toContain("<table");
+    });
+
+    it("the card says when its days end, whom it leaves out, what came back means, and that it shows all platforms when one is picked", async () => {
+      const left = "People who asked to be left out are not counted, so &quot;New&quot; can be lower than on the first card. Days with fewer than 5 new people show no return numbers. &quot;Came back&quot; means they made or changed a check-in or an entry, or wrote to their pet, exactly 1, 3 or 7 days after the day they joined, by their own calendar. ";
+      for (const days of ["1", "7"]) {
+        const out = await html(days, "ios");
+        expect(titles(parts(out).picked)[0], days).toMatch(/^New people (today|per day)$/);
+        expect(text(card(out, BACK))?.startsWith(`Days end at your midnight. ${left}`), days).toBe(true);
+        expect(text(card(out, BACK))?.endsWith(" Shows all platforms: this card ignores the platform filter."), days).toBe(true);
+      }
+      // A clock at UTC: the days end at that midnight, wherever the reader is.
+      change = (d) => ({ ...d, people: { ...d.people, clock: { offset_min: 0, from: null } } });
+      expect(text(await back("7"))?.startsWith(left)).toBe(true);
+    });
+  });
+
+  describe("the five keys that came after the clock", () => {
     const STEP: Record<string, { without: (d: Dashboard) => Dashboard; cards: (when: string) => string[] }> = {
       trials: { without: (d) => ({ ...d, people: { ...d.people, trials: undefined } }), cards: (when) => LATER(when).slice(3) },
       active_countries: { without: (d) => ({ ...d, activity: { ...d.activity, active_countries: undefined } }), cards: (when) => LATER(when).slice(0, 1) },
       in_use: { without: (d) => ({ ...d, pets: { ...d.pets, in_use: undefined } }), cards: (when) => LATER(when).slice(1, 2) },
       held: { without: (d) => ({ ...d, paws: { ...d.paws, held: undefined } }), cards: (when) => LATER(when).slice(2, 3) },
+      came_back: { without: (d) => ({ ...d, activity: { ...d.activity, came_back: undefined } }), cards: () => [BACK] },
     };
 
     it.each(Object.keys(STEP))("without %s its card isn't there, and every other one is", async (key) => {
@@ -551,10 +683,10 @@ describe("with the owner's day", () => {
       }
     });
 
-    it("without all four, the page of the clock's own step: its cards, and no word about what's missing", async () => {
+    it("without all five, the page of the clock's own step: its cards, and no word about what's missing", async () => {
       change = (d) => Object.values(STEP).reduce((x, { without }) => without(x), d);
       const { picked } = parts(await html("1"));
-      expect(titles(picked)).toEqual(oneDay("today").filter((title) => !LATER("today").includes(title)));
+      expect(titles(picked)).toEqual(oneDay("today").filter((title) => ![...LATER("today"), BACK].includes(title)));
       expect(charts(picked)).toHaveLength(10);
       expect(picked).not.toContain(">Nothing");
     });

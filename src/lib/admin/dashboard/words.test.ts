@@ -1,7 +1,7 @@
 // The words for each range and each group of paws, a day's average, and which hours a range's days are on a reader's clock.
 import { describe, expect, it } from "vitest";
-import { RANGES, rangeOf } from "./contract";
-import { average, balanceRows, counted, counterNote, dayWords, rangeWords } from "./words";
+import { type ComeBack, RANGES, rangeOf } from "./contract";
+import { average, balanceRows, cameBack, counted, counterNote, dayWords, rangeWords, share } from "./words";
 
 describe("the words for a range", () => {
   it("Today and Yesterday are words of their own, and 3 days read as days", () => {
@@ -45,6 +45,45 @@ describe("a day's average", () => {
 // The range and its line, both at the same moment, as the page has them.
 const line = (days: string, now: string, timeZone: string) => dayWords(rangeOf(days, new Date(now)), new Date(now), timeZone);
 const starts = (at: string) => `Moodbow's day starts at ${at} your time. This is `;
+
+describe("how many came back", () => {
+  const day = (new_users: number, old: number, back: number): ComeBack => ({
+    day: "2026-12-20", new_users, old_enough_1d: old, came_back_1d: back, old_enough_3d: 0, came_back_3d: 0, old_enough_7d: new_users, came_back_7d: 0,
+  });
+
+  it.each([[1, 4, "25%"], [1, 3, "33%"], [2, 3, "67%"], [4, 4, "100%"], [0, 9, "0%"], [1, 200, "1%"], [1, 201, "<1%"], [1, 5000, "<1%"]])("%i of %i is %s", (part, whole, words) => {
+    expect(share(part, whole)).toBe(words);
+  });
+
+  it("a day is known once all its people are old enough, whatever some of them did already", () => {
+    expect(cameBack([day(8, 8, 2)], 1)).toEqual({ n: 2, share: "25%" });
+    expect(cameBack([day(8, 7, 2)], 1)).toBe("too early");
+    expect(cameBack([day(8, 0, 0)], 1)).toBe("too early");
+  });
+
+  it("each of the three days goes by its own numbers", () => {
+    expect(cameBack([day(8, 8, 2)], 3)).toBe("too early");
+    expect(cameBack([day(8, 8, 2)], 7)).toEqual({ n: 0, share: "0%" });
+  });
+
+  it("nobody joined: nothing to know, which is neither 0 nor too early", () => {
+    expect(cameBack([], 1)).toBeNull();
+    expect(cameBack([day(0, 0, 0)], 1)).toBeNull();
+  });
+
+  it("fewer than five people: too few to say it, but too early first", () => {
+    expect(cameBack([day(5, 5, 1)], 1)).toEqual({ n: 1, share: "20%" });
+    for (const n of [1, 2, 3, 4]) for (const back of [0, n]) expect(cameBack([day(n, n, back)], 1), `${n} ${back}`).toBe("too few");
+    expect(cameBack([day(4, 3, 3)], 1)).toBe("too early");
+  });
+
+  it("more days: the people of those with a number together, and none of a day that's too early or has too few", () => {
+    expect(cameBack([day(10, 10, 5), day(0, 0, 0), day(90, 90, 0), day(50, 49, 49), day(4, 4, 4)], 1)).toEqual({ n: 5, share: "5%" });
+    expect(cameBack([day(4, 4, 4), day(4, 4, 0), day(0, 0, 0)], 1)).toBe("too few");
+    expect(cameBack([day(4, 4, 4), day(4, 0, 0)], 1)).toBe("too early");
+    expect(cameBack([day(4, 4, 4), day(9, 8, 8)], 1)).toBe("too early");
+  });
+});
 
 describe("which hours the days picked are, by the reader's clock", () => {
   it("Today, before their midnight: since then", () => {
