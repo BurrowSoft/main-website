@@ -4,7 +4,7 @@ export const langOf = (v: unknown): Lang => (v === "en" ? "en" : "th");
 
 const en = {
   title: "Lease agreement", password: "Password", open: "Open", checking: "Checking…",
-  last: "Use last contract's information", lastNote: "Everything below is from the last contract and can't be changed. Turn this off to fill it in yourself.",
+  last: "Use last contract's information", lastNote: "Everything below is from the last contract. Only the start and end dates can be changed. Turn this off to fill it in yourself.",
   start: "Start date", end: "End date", lessee: "Lessee", person: (i: number) => `Person ${i} under the lessee`,
   name: "Name, with title", passport: "Passport number", nationality: "Nationality", choose: "Choose", others: "Number of people under the lessee",
   per: "Rent is", month: "Monthly", day: "Daily", rentMonth: "Amount per month (baht)", rentDay: "Amount per day (baht)",
@@ -28,7 +28,7 @@ const en = {
 
 const th: typeof en = {
   title: "สัญญาเช่า", password: "รหัสผ่าน", open: "เปิด", checking: "กำลังตรวจสอบ…",
-  last: "ใช้ข้อมูลจากสัญญาฉบับล่าสุด", lastNote: "ข้อมูลทั้งหมดด้านล่างมาจากสัญญาฉบับล่าสุดและแก้ไขไม่ได้ ปิดตัวเลือกนี้หากต้องการกรอกเอง",
+  last: "ใช้ข้อมูลจากสัญญาฉบับล่าสุด", lastNote: "ข้อมูลทั้งหมดด้านล่างมาจากสัญญาฉบับล่าสุด แก้ไขได้เฉพาะวันที่เริ่มและวันที่สิ้นสุดสัญญา ปิดตัวเลือกนี้หากต้องการกรอกเอง",
   start: "วันที่เริ่มสัญญา", end: "วันที่สิ้นสุดสัญญา", lessee: "ผู้เช่า", person: (i) => `ผู้พักอาศัยร่วมคนที่ ${i}`,
   name: "ชื่อ-นามสกุล พร้อมคำนำหน้า", passport: "เลขที่หนังสือเดินทาง", nationality: "สัญชาติ", choose: "เลือก", others: "จำนวนผู้พักอาศัยร่วมกับผู้เช่า",
   per: "คิดค่าเช่าเป็น", month: "รายเดือน", day: "รายวัน", rentMonth: "ค่าเช่าต่อเดือน (บาท)", rentDay: "ค่าเช่าต่อวัน (บาท)",
