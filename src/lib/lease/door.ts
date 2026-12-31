@@ -1,7 +1,7 @@
 import "server-only";
-// The lease page's password and the lessor's side, both only in the server's settings, and the limit on wrong tries.
+// The lease page's password, the lessor's side and the last agreement, all only in the server's settings, and the limit on wrong tries.
 import { createHash, timingSafeEqual } from "node:crypto";
-import { type LeasePresets, PRESET_KEYS } from "./form";
+import { checkLease, type LeaseForm, type LeasePresets, PRESET_KEYS } from "./form";
 
 const WINDOW = 15 * 60_000, PER_VISITOR = 5, PER_SERVER = 30;
 // In this server's memory: Vercel may run several and starts new ones, so it slows guessing down and doesn't rule it out.
@@ -26,6 +26,16 @@ export function openDoor(given: unknown, visitor: string, env: NodeJS.ProcessEnv
     else wrong.set(key, { n: 1, since: now });
   }
   return "wrong";
+}
+
+/** The last agreement (LEASE_LAST), for "Use last contract's information". null: not set, or not a whole one. */
+export function lastLease(env: NodeJS.ProcessEnv = process.env): LeaseForm | null {
+  try {
+    const checked = checkLease(JSON.parse(env.LEASE_LAST ?? ""));
+    return "form" in checked ? checked.form : null;
+  } catch {
+    return null;
+  }
 }
 
 export function presets(env: NodeJS.ProcessEnv = process.env): LeasePresets | null {
