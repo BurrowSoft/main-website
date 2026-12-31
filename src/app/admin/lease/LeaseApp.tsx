@@ -82,14 +82,16 @@ function Lease({ top, lang, presets, last, send, busy, error, setError }: {
   const t = UI[lang];
   const [useLast, setUseLast] = useState(false);
   const [typed, setTyped] = useState({ f: { start: "", end: "", deposit: "", upfront: "", per: "month" as "month" | "day", rent: "", grace: "7", fine: "1750" }, hasDeposit: true, hasWitness: true, witness: presets.witness, people: [nobody()] });
-  // What was typed stays as it is while the last agreement is shown.
-  const { f, hasDeposit, hasWitness, witness, people } = useLast && last ? fields(last) : typed;
+  // The last agreement's dates can be changed, the rest of it can't. What was typed stays as it is while it's shown.
+  const [lastDates, setLastDates] = useState({ start: last?.start ?? "", end: last?.end ?? "" });
+  const { f, hasDeposit, hasWitness, witness, people } = useLast && last ? fields({ ...last, ...lastDates }) : typed;
   const change = (c: Partial<typeof typed>) => setTyped({ ...typed, ...c });
   const countries = useMemo(() => {
     const names = new Intl.DisplayNames(lang, { type: "region" });
     return CODES.map((c) => [c, names.of(c) ?? c] as const).sort((a, b) => a[1].localeCompare(b[1], lang));
   }, [lang]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => change({ f: { ...f, [k]: e.target.value } });
+  const setDate = (k: "start" | "end") => (e: { target: { value: string } }) => (useLast ? setLastDates({ ...lastDates, [k]: e.target.value }) : set(k)(e));
   const setPerson = (i: number, k: keyof Person, v: string) => change({ people: people.map((p, n) => (n === i ? { ...p, [k]: v } : p)) });
 
   async function download(e: FormEvent) {
@@ -142,11 +144,11 @@ function Lease({ top, lang, presets, last, send, busy, error, setError }: {
           {useLast ? <p className="mt-1 text-(--ink-2)">{t.lastNote}</p> : null}
         </div>
       ) : null}
-      <fieldset disabled={useLast} className="min-w-0 space-y-6">
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block">{t.start}<input className={input} type="date" required value={f.start} onChange={set("start")} /></label>
-        <label className="block">{t.end}<input className={input} type="date" required min={f.start} value={f.end} onChange={set("end")} /></label>
+        <label className="block">{t.start}<input className={input} type="date" required value={f.start} onChange={setDate("start")} /></label>
+        <label className="block">{t.end}<input className={input} type="date" required min={f.start} value={f.end} onChange={setDate("end")} /></label>
       </div>
+      <fieldset disabled={useLast} className="min-w-0 space-y-6">
       {person(people[0]!, 0)}
       <label className="block max-w-xs">{t.others}
         <select className={input} value={people.length - 1} onChange={(e) => { const n = Number(e.target.value) + 1; change({ people: Array.from({ length: n }, (_, i) => people[i] ?? nobody()) }); }}>
