@@ -1,7 +1,7 @@
 // Made-up people, numbers and places only: this repository is public.
 import { beforeEach, describe, expect, it } from "vitest";
 import { POST } from "@/app/api/lease/route";
-import { openDoor, resetTries } from "./door";
+import { lastLease, openDoor, resetTries } from "./door";
 import { checkLease, type LeaseForm, type LeasePresets } from "./form";
 import { leasePdf } from "./pdf";
 import { leaseBlocks } from "./text";
@@ -62,6 +62,17 @@ describe("the lease agreement", () => {
     }
   });
 
+  it("says what's wrong in Thai, or in English if asked", () => {
+    expect(checkLease({ ...F, rent: 0 })).toEqual({ error: "กรุณากรอกค่าเช่าเป็นจำนวนเต็มบาท" });
+    expect(checkLease({ ...F, rent: 0 }, "en")).toEqual({ error: "Enter the rent in whole baht." });
+  });
+
+  it("gives the last agreement only if it's a whole one", () => {
+    const last = (v?: string) => lastLease({ LEASE_LAST: v } as unknown as NodeJS.ProcessEnv);
+    expect(last(JSON.stringify(F))).toEqual(F);
+    for (const bad of [undefined, "", "{", "null", JSON.stringify({ ...F, rent: 0 })]) expect(last(bad)).toBeNull();
+  });
+
   it("makes a PDF, also with ten more people", async () => {
     for (const f of [F, { ...F, others: Array(10).fill(F.lessee) }]) expect((await leasePdf(f, L)).subarray(0, 5).toString()).toBe("%PDF-");
   }, 60_000);
@@ -80,7 +91,10 @@ describe("the lease agreement", () => {
     const no = await ask({ password: "no", form: F });
     expect(no.status).toBe(401);
     expect(await no.text()).not.toContain("OWNER");
-    expect(await (await ask({ password: "made-up" })).json()).toEqual({ presets: L });
+    expect(await (await ask({ password: "made-up" })).json()).toEqual({ presets: L, last: null });
+    process.env.LEASE_LAST = JSON.stringify(F);
+    expect(await (await ask({ password: "made-up" })).json()).toEqual({ presets: L, last: F });
+    delete process.env.LEASE_LAST;
     const pdf = await ask({ password: "made-up", form: F });
     expect([pdf.status, pdf.headers.get("content-type"), pdf.headers.get("cache-control")]).toEqual([200, "application/pdf", "no-store, max-age=0"]);
     delete process.env.LEASE_PASSWORD;

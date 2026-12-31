@@ -1,4 +1,6 @@
 // What is typed into the lease form, checked the same way in the browser and on the server.
+import { type Lang, UI } from "./ui";
+
 export type Person = { name: string; passport: string; nationality: string };
 export type LeaseForm = {
   start: string;
@@ -38,33 +40,34 @@ const isDay = (v: unknown): v is string => {
 };
 const text = (v: unknown) => (typeof v === "string" ? v.normalize("NFC").replace(/\s+/g, " ").trim() : "");
 
-export function checkLease(raw: unknown): { form: LeaseForm } | { error: string } {
+export function checkLease(raw: unknown, lang: Lang = "th"): { form: LeaseForm } | { error: string } {
+  const t = UI[lang];
   const r = (raw ?? {}) as Record<string, unknown>;
-  if (!isDay(r.start)) return { error: "Enter the start date." };
-  if (!isDay(r.end)) return { error: "Enter the end date." };
-  if (r.end < r.start) return { error: "The end date is before the start date." };
-  if (!Array.isArray(r.others) || r.others.length > MAX_OTHERS) return { error: `At most ${MAX_OTHERS} people under the lessee.` };
+  if (!isDay(r.start)) return { error: t.eStart };
+  if (!isDay(r.end)) return { error: t.eEnd };
+  if (r.end < r.start) return { error: t.eOrder };
+  if (!Array.isArray(r.others) || r.others.length > MAX_OTHERS) return { error: t.eMany(MAX_OTHERS) };
   const people: Person[] = [];
   for (const [i, p] of [r.lessee, ...r.others].entries()) {
-    const who = i === 0 ? "the lessee" : `person ${i}`;
+    const who = t.who(i);
     const one = (p ?? {}) as Record<string, unknown>;
     const person = { name: text(one.name), passport: text(one.passport), nationality: text(one.nationality) };
-    if (!person.name) return { error: `Enter the name of ${who}.` };
-    if (!person.passport) return { error: `Enter the passport number of ${who}.` };
-    if (!TEXT.test(person.name) || !TEXT.test(person.passport)) return { error: `The name or passport number of ${who} has a character the PDF can't show, or is too long.` };
-    if (!/^[A-Z]{2}$/.test(person.nationality)) return { error: `Choose the nationality of ${who}.` };
+    if (!person.name) return { error: t.eName(who) };
+    if (!person.passport) return { error: t.ePassport(who) };
+    if (!TEXT.test(person.name) || !TEXT.test(person.passport)) return { error: t.eLetters(who) };
+    if (!/^[A-Z]{2}$/.test(person.nationality)) return { error: t.eNationality(who) };
     people.push(person);
   }
-  for (const [key, label] of [["deposit", "deposit"], ["upfront", "upfront payment"], ["rent", "rent"], ["fine", "fine per day"]] as const) {
+  for (const [key, error] of [["deposit", t.eDeposit], ["upfront", t.eUpfront], ["rent", t.eRent], ["fine", t.eFine]] as const) {
     const n = r[key];
     if (key === "deposit" && n === null) continue;
-    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > MAX_BAHT) return { error: `Enter the ${label} in whole baht.` };
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > MAX_BAHT) return { error };
   }
-  if (typeof r.grace !== "number" || !Number.isInteger(r.grace) || r.grace < 1 || r.grace > 90) return { error: "Enter the grace period: 1 to 90 days." };
-  if (r.per !== "month" && r.per !== "day") return { error: "Choose monthly or daily." };
+  if (typeof r.grace !== "number" || !Number.isInteger(r.grace) || r.grace < 1 || r.grace > 90) return { error: t.eGrace };
+  if (r.per !== "month" && r.per !== "day") return { error: t.ePer };
   const witness = r.witness === null ? null : text(r.witness);
-  if (witness === "") return { error: "Enter the name of the witness." };
-  if (witness && !TEXT.test(witness)) return { error: "The name of the witness has a character the PDF can't show, or is too long." };
+  if (witness === "") return { error: t.eWitness };
+  if (witness && !TEXT.test(witness)) return { error: t.eWitnessLetters };
   return {
     form: {
       start: r.start, end: r.end, lessee: people[0]!, others: people.slice(1),
