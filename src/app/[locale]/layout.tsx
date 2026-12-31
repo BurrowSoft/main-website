@@ -1,14 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import Image from "next/image";
-import {
-  Sarabun,
-  Noto_Sans_JP,
-  Noto_Sans_SC,
-  Noto_Sans_TC,
-  Noto_Sans_KR,
-  Noto_Sans_Arabic,
-} from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
@@ -21,22 +13,23 @@ import { routing } from "@/i18n/routing";
 import { isChristmas } from "@/lib/christmas";
 import { BASE, SITE_NAME, SUPPORT_EMAIL, SOLVYMED_URL, MOODBOW_URL, PIGGYBOW_URL, MOLE_SITES, showPiggybow } from "@/lib/site";
 import { TRADEMARK_LINES } from "@/lib/stores";
+// Our own copies: next/font/google asks Google during every build, and a changed answer stopped the builds.
+import "../fonts/sarabun.css";
+import "../fonts/noto-jp.css";
+import "../fonts/noto-sc.css";
+import "../fonts/noto-tc.css";
+import "../fonts/noto-kr.css";
+import "../fonts/noto-ar.css";
 import "../globals.css";
 
-const sarabun = Sarabun({ subsets: ["thai", "latin"], weight: ["400", "600", "700"], variable: "--font-sarabun", display: "swap" });
-const notoJP  = Noto_Sans_JP({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-noto-jp", display: "swap" });
-const notoSC  = Noto_Sans_SC({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-noto-sc", display: "swap" });
-const notoTC  = Noto_Sans_TC({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-noto-tc", display: "swap" });
-const notoKR  = Noto_Sans_KR({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-noto-kr", display: "swap" });
-const notoAR  = Noto_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-noto-ar", display: "swap" });
-
+// Classes in ../fonts/*.css.
 const LOCALE_FONT: Record<string, string> = {
-  th: sarabun.variable,
-  ja: notoJP.variable,
-  zh: notoSC.variable,
-  "zh-TW": notoTC.variable,
-  ko: notoKR.variable,
-  ar: notoAR.variable,
+  th: "font-of-th",
+  ja: "font-of-ja",
+  zh: "font-of-zh",
+  "zh-TW": "font-of-zh-tw",
+  ko: "font-of-ko",
+  ar: "font-of-ar",
 };
 
 const ALL_LOCALES = ["en", "th", "es", "ru", "pt-BR", "fr", "ja", "zh", "zh-TW", "ar", "de", "id", "ko", "it", "vi"];
