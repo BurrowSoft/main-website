@@ -8,18 +8,18 @@ import "server-only";
 import {
   type App,
   type ApiError,
-  type Item,
-  type ListResponse,
+  type CheckedList,
   type Request,
   APPS,
   apiError,
-  isListResponse,
+  checkedList,
   isReadResponse,
   isReplyResponse,
 } from "./contract";
 import { fixtureCall } from "./fixtures";
 
-export type Result<T> = { ok: true; value: T } | { ok: false; error: ApiError | "network" | "bad_answer" | "not_configured" };
+// status: the HTTP status of a bad_answer, an answer that isn't the contract's (200: its shape was wrong).
+export type Result<T> = { ok: true; value: T } | { ok: false; error: ApiError | "network" | "bad_answer" | "not_configured"; status?: number };
 
 const TIMEOUT_MS = 10_000;
 
@@ -63,25 +63,27 @@ async function call(app: App, body: Request, env: NodeJS.ProcessEnv, fetchImpl: 
 function failure<T>(answer: { status: number; json: unknown } | null): Result<T> {
   if (answer === null) return { ok: false, error: "not_configured" };
   if (answer.status === 0) return { ok: false, error: "network" };
-  return { ok: false, error: apiError(answer.json) ?? "bad_answer" };
+  const error = answer.status === 200 ? null : apiError(answer.json);
+  return error ? { ok: false, error } : { ok: false, error: "bad_answer", status: answer.status };
 }
 
 export type Deps = { env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch };
 
-export async function list(app: App, req: Extract<Request, { action: "list" }>, deps: Deps = {}): Promise<Result<ListResponse>> {
+export async function list(app: App, req: Extract<Request, { action: "list" }>, deps: Deps = {}): Promise<Result<CheckedList>> {
   const answer = await call(app, req, deps.env ?? process.env, deps.fetchImpl ?? fetch);
-  if (answer?.status === 200 && isListResponse(answer.json) && answer.json.items.every((i: Item) => i.app === app)) return { ok: true, value: answer.json };
-  return failure(answer?.status === 200 ? { status: 200, json: { error: "bad_answer" } } : answer);
+  const value = answer?.status === 200 ? checkedList(answer.json) : null;
+  if (value && value.items.every((i) => i.app === app)) return { ok: true, value };
+  return failure(answer);
 }
 
 export async function markRead(app: App, id: string, deps: Deps = {}): Promise<Result<true>> {
   const answer = await call(app, { action: "read", id }, deps.env ?? process.env, deps.fetchImpl ?? fetch);
   if (answer?.status === 200 && isReadResponse(answer.json)) return { ok: true, value: true };
-  return failure(answer?.status === 200 ? { status: 200, json: {} } : answer);
+  return failure(answer);
 }
 
 export async function reply(app: App, id: string, body: string, deps: Deps = {}): Promise<Result<string>> {
   const answer = await call(app, { action: "reply", id, body }, deps.env ?? process.env, deps.fetchImpl ?? fetch);
   if (answer?.status === 200 && isReplyResponse(answer.json)) return { ok: true, value: answer.json.replied_at };
-  return failure(answer?.status === 200 ? { status: 200, json: {} } : answer);
+  return failure(answer);
 }

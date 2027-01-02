@@ -7,7 +7,7 @@ import { configuredApps, fixturesOn, list, markRead, reply } from "./client";
 import { type Item, isItem, isListResponse, listRequest } from "./contract";
 
 // The apps' file, byte for byte (each app keeps the same contracts/admin-suggestions.json, contract v2.3).
-const CONTRACT_SHA256 = "4859859005a94ff03b287238c0a706b681e999f5d9725409dcbc1d5cf1fe1506";
+const CONTRACT_SHA256 = "8c638f4cd26eb103fd253bf5eed890583e6db0bd66d662936ddfa4ab2eee7b6d";
 const KEY = "k".repeat(40);
 const ENV = { ADMIN_SUGGESTIONS_URL_MOODBOW: "https://example-ref.supabase.co", ADMIN_SUGGESTIONS_KEY_MOODBOW: KEY, VERCEL_ENV: "production" } as unknown as NodeJS.ProcessEnv;
 
@@ -87,11 +87,17 @@ describe("the client, server to server", () => {
     expect(await markRead("moodbow", String(ex.request.body.id), { env: ENV, fetchImpl: fakeFetch(ex).impl })).toEqual({ ok: true, value: true });
   });
 
-  it("an answer that breaks the schema, or names another app, is refused, never shown", async () => {
+  it("counts a text as the apps' databases do, in characters: 1,000 emoji are 1,000", () => {
+    expect(isItem({ ...items[0], body: "\u{1F43B}".repeat(1000) })).toBe(true);
+    expect(isItem({ ...items[0], body: "\u{1F43B}".repeat(1001) })).toBe(false);
+  });
+
+  it("an item that breaks the schema is left out and counted; an answer that does, or names another app, is refused", async () => {
     const bad = (body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })) as unknown as typeof fetch;
-    expect((await list("moodbow", listRequest({}), { env: ENV, fetchImpl: bad({ items: [{ ...items[0], extra: 1 }] }) })).ok).toBe(false);
+    expect(await list("moodbow", listRequest({}), { env: ENV, fetchImpl: bad({ items: [items[0], { ...items[1], extra: 1 }, null, items[2]] }) })).toEqual({ ok: true, value: { items: [items[0], items[2]], skipped: 2 } });
     expect((await list("moodbow", listRequest({}), { env: ENV, fetchImpl: bad({ items: [{ ...items[0], app: "piggybow" }] }) })).ok).toBe(false);
     expect((await list("moodbow", listRequest({}), { env: ENV, fetchImpl: bad("<html>") })).ok).toBe(false);
+    expect((await list("moodbow", listRequest({}), { env: ENV, fetchImpl: bad({ items: [], extra: 1 }) })).ok).toBe(false);
   });
 
   it("a cursor or status from the URL is checked before it's sent", () => {
