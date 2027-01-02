@@ -78,7 +78,7 @@
           "app": { "enum": ["moodbow", "piggybow"] },
           "created_at": { "$ref": "#/$defs/time" },
           "user_short": { "type": "string", "pattern": "^[0-9a-f]{8}$" },
-          "lang": { "enum": ["en", "de", "es", "fr", "it", "pt", "th"] },
+          "lang": { "enum": ["en", "de", "es", "fr", "it", "pt", "th", "vi", "id", "pl", "tr"] },
           "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
           "status": { "$ref": "#/$defs/status" },
           "crisis_flag": { "type": "boolean" },

@@ -67,6 +67,6 @@ describe("the client, through Node's real fetch", () => {
     expect(got.headers.origin).toBeUndefined();
     expect(got.headers["sec-fetch-site"]).toBeUndefined();
     expect(got.headers.cookie).toBeUndefined();
-    expect(res).toEqual({ ok: true, value: { items: items.slice(0, 2) } });
+    expect(res).toEqual({ ok: true, value: { items: items.slice(0, 2), skipped: 0 } });
   });
 });

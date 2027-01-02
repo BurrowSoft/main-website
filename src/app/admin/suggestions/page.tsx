@@ -64,7 +64,7 @@ export default async function Suggestions({ searchParams }: { searchParams: Prom
             aria-current={a === app ? "page" : undefined}
             className={`rounded-full px-3 py-1 text-sm ${a === app ? "bg-(--ink) text-(--surface)" : "border border-(--control)"}`}
           >
-            {APP_NAMES[a]} {result.ok ? `(${result.value.items.length}${result.value.next ? "+" : ""} unread)` : "(unavailable)"}
+            {APP_NAMES[a]} {result.ok ? `(${result.value.items.length + result.value.skipped}${result.value.next ? "+" : ""} unread)` : "(unavailable)"}
           </a>
         ))}
       </nav>
@@ -80,12 +80,18 @@ export default async function Suggestions({ searchParams }: { searchParams: Prom
       </nav>
       {!page.ok ? (
         <p role="alert" className="rounded-lg bg-(--warn) p-3 text-(--warn-text)">
-          {APP_NAMES[app]} didn&apos;t answer ({page.error}). Please try again later.
+          {APP_NAMES[app]} didn&apos;t answer ({page.error}
+          {page.status === undefined ? "" : `, status ${page.status}`}). Please try again later.
         </p>
-      ) : page.value.items.length === 0 ? (
+      ) : page.value.items.length === 0 && page.value.skipped === 0 ? (
         <p>Nothing here.</p>
       ) : (
         <div className="space-y-4">
+          {page.value.skipped > 0 ? (
+            <p role="status" className="rounded-lg bg-(--warn) p-3 text-(--warn-text)">
+              {page.value.skipped === 1 ? "1 suggestion" : `${page.value.skipped} suggestions`} couldn&apos;t be shown.
+            </p>
+          ) : null}
           {page.value.items.map((item) => (
             <SuggestionCard key={item.id} item={item} status={status} highlight={isUuid(q.id) && q.id === item.id} markRead={markReadAction} sendReply={replyAction} />
           ))}

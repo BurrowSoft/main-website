@@ -6,7 +6,7 @@ export const APPS = ["moodbow", "piggybow"] as const;
 export type App = (typeof APPS)[number];
 export const STATUSES = ["unread", "read", "replied"] as const;
 export type Status = (typeof STATUSES)[number];
-const LANGS = ["en", "de", "es", "fr", "it", "pt", "th"] as const;
+const LANGS = ["en", "de", "es", "fr", "it", "pt", "th", "vi", "id", "pl", "tr"] as const;
 
 export type Item = {
   id: string;
@@ -25,6 +25,8 @@ export type ReadRequest = { action: "read"; id: string };
 export type ReplyRequest = { action: "reply"; id: string; body: string };
 export type Request = ListRequest | ReadRequest | ReplyRequest;
 export type ListResponse = { items: Item[]; next?: string; next_id?: string };
+// A list with the items that pass the check, and how many didn't.
+export type CheckedList = ListResponse & { skipped: number };
 // not_configured (v2.3, 503): the app's own key is missing or short on its side; the inbox says that app didn't answer.
 export type ApiError = "forbidden" | "not_configured" | "unauthorized" | "rate_limited" | "invalid_value" | "not_found" | "method_not_allowed" | "failed";
 
@@ -45,6 +47,9 @@ export function isStatus(v: unknown): v is Status {
   return typeof v === "string" && (STATUSES as readonly string[]).includes(v);
 }
 
+// A text's length in characters, as the apps' databases and JSON Schema count it (an emoji is 1, not 2).
+const chars = (s: string) => [...s].length;
+
 // One item, exactly as the contract's schema says (no unknown fields; reply_body and replied_at only on replied).
 export function isItem(v: unknown): v is Item {
   if (!isObject(v)) return false;
@@ -52,20 +57,25 @@ export function isItem(v: unknown): v is Item {
   if (!isUuid(v.id) || !isApp(v.app) || !isTime(v.created_at)) return false;
   if (typeof v.user_short !== "string" || !/^[0-9a-f]{8}$/.test(v.user_short)) return false;
   if (typeof v.lang !== "string" || !(LANGS as readonly string[]).includes(v.lang)) return false;
-  if (typeof v.body !== "string" || v.body.length < 1 || v.body.length > 1000) return false;
+  if (typeof v.body !== "string" || chars(v.body) < 1 || chars(v.body) > 1000) return false;
   if (!isStatus(v.status) || typeof v.crisis_flag !== "boolean") return false;
   if (v.status === "replied") {
-    return typeof v.reply_body === "string" && v.reply_body.length >= 1 && v.reply_body.length <= REPLY_MAX && isTime(v.replied_at);
+    return typeof v.reply_body === "string" && chars(v.reply_body) >= 1 && chars(v.reply_body) <= REPLY_MAX && isTime(v.replied_at);
   }
   return v.reply_body === undefined && v.replied_at === undefined;
 }
 
-export function isListResponse(v: unknown): v is ListResponse {
-  if (!isObject(v) || !only(v, ["items", "next", "next_id"])) return false;
-  if (!Array.isArray(v.items) || v.items.length > 50 || !v.items.every(isItem)) return false;
-  if ((v.next === undefined) !== (v.next_id === undefined)) return false;
-  return v.next === undefined || (isTime(v.next) && isUuid(v.next_id));
+// A list answer: null when the answer itself is wrong. One item that fails the check is left out and counted, so it
+// never hides the others.
+export function checkedList(v: unknown): CheckedList | null {
+  if (!isObject(v) || !only(v, ["items", "next", "next_id"])) return null;
+  if (!Array.isArray(v.items) || v.items.length > 50) return null;
+  const items = v.items.filter(isItem);
+  const skipped = v.items.length - items.length;
+  if (v.next === undefined && v.next_id === undefined) return { items, skipped };
+  return isTime(v.next) && isUuid(v.next_id) ? { items, skipped, next: v.next, next_id: v.next_id } : null;
 }
+export const isListResponse = (v: unknown): v is ListResponse => checkedList(v)?.skipped === 0;
 export const isReadResponse = (v: unknown): v is { ok: true } => isObject(v) && only(v, ["ok"]) && v.ok === true;
 export const isReplyResponse = (v: unknown): v is { ok: true; replied_at: string } =>
   isObject(v) && only(v, ["ok", "replied_at"]) && v.ok === true && isTime(v.replied_at);
