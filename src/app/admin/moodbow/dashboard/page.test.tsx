@@ -19,8 +19,8 @@ let change = asIs;
 let ownerDay = false;
 vi.mock("@/lib/admin/dashboard/fixtures", async (original) => {
   const { dashboardFixture } = await original<typeof import("@/lib/admin/dashboard/fixtures")>();
-  // Without the shop: its card has a test file of its own (shop.test.tsx).
-  return { dashboardFixture: (req: Parameters<typeof dashboardFixture>[0]) => change({ ...dashboardFixture(req, ownerDay), shop: undefined }) };
+  // Without the shop and the game: their cards have test files of their own (shop.test.tsx, game.test.tsx).
+  return { dashboardFixture: (req: Parameters<typeof dashboardFixture>[0]) => change({ ...dashboardFixture(req, ownerDay), shop: undefined, adventure: undefined }) };
 });
 
 beforeEach(() => {
@@ -36,7 +36,8 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const html = async (days?: string, platform?: string) => renderToStaticMarkup(await DashboardPage({ searchParams: Promise.resolve({ days, platform }) }));
+// Without the game's two cards, which are always there.
+const html = async (days?: string, platform?: string) => renderToStaticMarkup(await DashboardPage({ searchParams: Promise.resolve({ days, platform }) })).replace(/<section[^>]*><h3>The pet adventure[\s\S]*?<\/section>/g, "");
 // The page's two parts: the days picked, and what's in the all-time totals (now). Those are one closed <details>, with the
 // footer right after it: opened, or in another place, there is no second part here.
 const TOTALS = /<details class="[^"]*"><summary><h2>All-time totals<\/h2><\/summary>/;

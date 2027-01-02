@@ -3,8 +3,9 @@
 //   Request:  {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "platform"?: "android" | "ios"}, no other key;
 //             from <= to, at most 120 days counting both ends. No platform = all platforms (never null).
 //   Answer:   200 {people, activity, plus, pets, paws, installs, countries}; else {"error": <code>}.
-// The keys with a ? came later, in four migrations: clock, new_countries, trials_started and got first, then trials,
-// active_countries, in_use and held, then came_back, then shop. Without one the page leaves out what it draws, with no zero in its place.
+// The keys with a ? came later, in five migrations: clock, new_countries, trials_started and got first, then trials,
+// active_countries, in_use and held, then came_back, then shop, then adventure. Without one the page leaves out what it draws, with no zero in its place;
+// the adventure's card says that there is no data yet.
 
 export const PLATFORMS = ["android", "ios"] as const;
 export type Platform = (typeof PLATFORMS)[number];
@@ -123,6 +124,27 @@ export type Shop = {
   refunds_checked_at: string | null;
 };
 
+// The pet adventure, always for all platforms. People who asked to be left out are in none of it.
+export type Game = {
+  // All so far. ever, reached: people, by the highest level they reached. levels, weapons: fights, not people.
+  ever: number;
+  reached: { from: number; to: number; n: number }[];
+  levels: { level: number; won: number; lost: number }[];
+  weapons: { weapon: string; n: number }[];
+  // In the range, by UTC days, and only the days a phone still has: it keeps 35. used: stamina. player_days: a person on a
+  // day they played, so used / player_days is the average. A sitting ends after 30 minutes without a level.
+  players: number;
+  used: number;
+  player_days: number;
+  // Sittings by the stamina used in them; to = null: no end.
+  sittings: { from: number; to: number | null; n: number }[];
+  // empty: sittings in which a pet ran out of stamina. changed: those of them that went on with another pet.
+  empty: number;
+  changed: number;
+  // Taps on Start with too little stamina for the level.
+  short: number;
+};
+
 export type Dashboard = {
   people: People;
   activity: Activity;
@@ -132,6 +154,7 @@ export type Dashboard = {
   installs: Installs;
   countries: Countries;
   shop?: Shop;
+  adventure?: Game;
 };
 
 export const API_ERRORS = ["invalid_value", "unauthorized", "forbidden", "method_not_allowed", "rate_limited", "failed", "not_configured"] as const;
@@ -166,6 +189,13 @@ const isShop = (v: unknown) =>
   rows(v.money, (r) => isStr(r.currency) && nums(r, ["micros", "n"])) &&
   rows(v.places, (r) => isStr(r.place) && nums(r, ["opened", "bought"])) &&
   rows(v.spent, (r) => (SPENT_KINDS as readonly unknown[]).includes(r.kind) && isStr(r.id) && (r.name === null || isStr(r.name)) && (r.what === null || (SPENT_WHAT as readonly unknown[]).includes(r.what)) && nums(r, ["paws", "times"]));
+const isGame = (v: unknown) =>
+  isObj(v) &&
+  nums(v, ["ever", "players", "used", "player_days", "empty", "changed", "short"]) &&
+  rows(v.reached, (r) => nums(r, ["from", "to", "n"])) &&
+  rows(v.levels, (r) => nums(r, ["level", "won", "lost"])) &&
+  rows(v.weapons, (r) => isStr(r.weapon) && isNum(r.n)) &&
+  rows(v.sittings, (r) => nums(r, ["from", "n"]) && (r.to === null || isNum(r.to)));
 const BACK_KEYS = ["new_users", ...BACK_AFTER.flatMap((n) => [`old_enough_${n}d`, `came_back_${n}d`])];
 
 export function isDashboard(v: unknown): v is Dashboard {
@@ -203,7 +233,8 @@ export function isDashboard(v: unknown): v is Dashboard {
     isObj(countries) &&
     rows(countries.countries, (r) => isStr(r.country) && isNum(r.n)) &&
     isNum(countries.floor) &&
-    (v.shop === undefined || isShop(v.shop))
+    (v.shop === undefined || isShop(v.shop)) &&
+    (v.adventure === undefined || isGame(v.adventure))
   );
 }
 

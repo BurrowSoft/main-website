@@ -5,10 +5,11 @@
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin/auth";
 import { loadRange } from "@/lib/admin/dashboard/client";
-import { BACK_FLOOR, type Dashboard, type GotHow, type PerPetKey, type Platform, type Range, RANGES, type Shop, offsetOf, platformOf } from "@/lib/admin/dashboard/contract";
+import { BACK_FLOOR, type Dashboard, type Game, type GotHow, type PerPetKey, type Platform, type Range, RANGES, type Shop, offsetOf, platformOf } from "@/lib/admin/dashboard/contract";
+import { sittingsOf, stepName, weaponName } from "@/lib/admin/dashboard/game";
 import { petName } from "@/lib/admin/dashboard/pets";
 import { checkedWords, dollars, packName, paid, placeName, spentName } from "@/lib/admin/dashboard/shop";
-import { average, balanceRows, counted, counterNote, rangeWords } from "@/lib/admin/dashboard/words";
+import { average, balanceRows, counted, counterNote, rangeWords, share } from "@/lib/admin/dashboard/words";
 import { SignOutButton } from "../../suggestions/SignOutButton";
 import { BackTable, Card, fmt, HBars, HStack, Lines, ListTable, VStack } from "./charts";
 import { OrderBox } from "./order-box";
@@ -341,6 +342,8 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
                 : <Lines cats={weeks.map((w) => md(w.week))} series={[{ name: "Active", color: "--s1", values: weeks.map((w) => w.active) }, { name: "Returning", color: "--s2", values: weeks.map((w) => w.returning) }]} every={weeks.length > 8 ? 2 : 1} />}
             </Card>
           )}
+
+          <Playing game={d.adventure} range={range} ignores={ignores} />
         </div>
       </section>
 
@@ -394,6 +397,8 @@ function Body({ d, range, platform }: { d: Dashboard; range: Range; platform: Pl
                 table={{ head: ["Country", "People"], rows: countries }}>
             <HBars rows={countries} color="--s1" />
           </Card>
+
+          <PlayedSoFar game={d.adventure} ignores={ignores} />
         </div>
       </details>
 
@@ -445,6 +450,60 @@ function Buying({ shop, title, ignores, nothing }: { shop: Shop; title: string; 
           <ListTable name="What the paws went to" head={["Item", "Paws", "Times"]} rows={spent.map((x) => [x.name, x.paws, x.times])} bar={1} />
           <p className={s.note}>{`Of these ${counted(paws, "paw", "paws")}, ${fmt(shop.spent_from_packs)} ${shop.spent_from_packs === 1 ? "was" : "were"} bought and ${fmt(paws - shop.spent_from_packs)} came from check-ins and gifts. Earned and given paws are used first.`}</p>
         </>
+      )}
+    </Card>
+  );
+}
+
+const NO_GAME = "No data yet.";
+
+// The pet adventure in the days picked. Without an answer about it, or before anyone played, the card says so.
+function Playing({ game, range, ignores }: { game: Game | undefined; range: Range; ignores: string }) {
+  const words = rangeWords(range.days);
+  const sat = game ? sittingsOf(game) : 0;
+  const some = game !== undefined && game.players + game.used + sat + game.empty + game.short > 0;
+  const old = range.days === 90 ? " Phones keep these counts for 35 days, so the older days are not complete." : "";
+  return (
+    <Card wide title={`The pet adventure (${words.title})`} sub={`How people play the game in the app. Its days are UTC days, and a day is counted once the phone has sent it. People who asked to be left out are not counted.${old}${ignores}`}
+          src={<code>adventure_saves</code>}
+          empty={some ? undefined : game && game.ever > 0 ? words.nothing : NO_GAME}>
+      {game && (
+        <>
+          <div className={s.tiles}>
+            <Tile k="People who played" v={fmt(game.players)} dd="used stamina at least once" />
+            <Tile k="Stamina per player and day" v={game.player_days > 0 ? average(game.used / game.player_days) : "–"} dd={`on days they played; ${fmt(game.used)} in all`} />
+            <Tile k="Times they played" v={fmt(sat)} dd="a new one starts after 30 minutes without a level" />
+            <Tile k="Ran out of stamina" v={fmt(game.empty)} dd={sat > 0 ? `${share(game.empty, sat)} of the times they played` : "times they played"} />
+            <Tile k="Not enough to start" v={fmt(game.short)} dd="taps on Start with too little stamina for the level" />
+          </div>
+          <div className={s.lists}>
+            <ListTable name="Stamina used each time they played" head={["Stamina", "Times"]} rows={game.sittings.map((x) => [stepName(x), x.n])} bar={1} />
+            {game.empty > 0 && (
+              <ListTable name="When a pet ran out of stamina" head={["What they did", "Times"]} rows={[["Went on with another pet", game.changed], ["Stopped", Math.max(0, game.empty - game.changed)]]} bar={1} />
+            )}
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
+// The pet adventure up to now: how far people got, and how hard each level is.
+function PlayedSoFar({ game, ignores }: { game: Game | undefined; ignores: string }) {
+  return (
+    <Card wide title="The pet adventure, all so far" sub={`${game && game.ever > 0 ? `${counted(game.ever, "person has", "people have")} a saved game. ` : ""}Wins, losses and weapons count fights, not people. People who asked to be left out are not counted.${ignores}`}
+          src={<code>adventure_saves</code>}
+          empty={game && game.ever > 0 ? undefined : NO_GAME}>
+      {game && (
+        <div className={s.lists}>
+          <ListTable name="Highest level reached" head={["Level", "People"]} rows={game.reached.map((x) => [stepName(x), x.n])} bar={1} />
+          {game.levels.length > 0 && (
+            <ListTable name="Wins and losses by level" head={["Level", "Won", "Lost", "Won, in %"]} rows={game.levels.map((x) => [String(x.level), x.won, x.lost, x.won + x.lost > 0 ? share(x.won, x.won + x.lost) : "–"])} />
+          )}
+          {game.weapons.length > 0 && (
+            <ListTable name="Fights by weapon" head={["Weapon", "Fights"]} rows={game.weapons.map((x) => [weaponName(x.weapon), x.n])} bar={1} />
+          )}
+        </div>
       )}
     </Card>
   );

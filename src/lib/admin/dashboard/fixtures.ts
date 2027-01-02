@@ -1,6 +1,6 @@
 // Made-up totals for walking the page with no keys (ADMIN_SUGGESTIONS_FIXTURES=1, never on Production). The same
 // request always gives the same numbers. Nothing here is real data.
-import type { BackAfter, ComeBack, DashRequest, Dashboard, PerPet, Shop } from "./contract";
+import type { BackAfter, ComeBack, DashRequest, Dashboard, Game, PerPet, Shop } from "./contract";
 
 // A small fixed-seed generator, so the numbers are stable between renders and tests.
 function rng(seed: number) {
@@ -73,6 +73,19 @@ function shopIn(days: number): Shop {
   return {
     packs, money: paid.filter((m) => m.n > 0), buyers: Math.ceil(sold * 0.73), again: Math.floor(sold * 0.19), refunded: { n: part(1), usd_cents: part(1) * 799 },
     places, spent, spent_from_packs: Math.floor(all * 0.64), unknown_packs: 0, refunds_checked_at: new Date(Date.now() - 5 * 3_600_000).toISOString(),
+  };
+}
+
+// Made up too: 30 days of play, and that part of them for fewer or more days. What is all so far stays the same.
+function gameIn(days: number): Game {
+  const part = (n: number) => Math.round((n * days) / 30);
+  return {
+    ever: 42, reached: [{ from: 1, to: 5, n: 30 }, { from: 6, to: 10, n: 12 }],
+    levels: [[51, 4], [40, 9], [33, 12], [28, 15], [19, 21], [12, 8]].map(([won = 0, lost = 0], i) => ({ level: i + 1, won, lost })),
+    weapons: [{ weapon: "sword", n: 121 }, { weapon: "wand", n: 70 }, { weapon: "bow", n: 38 }, { weapon: "staff", n: 23 }],
+    players: Math.min(part(18), 42), used: part(240), player_days: part(40),
+    sittings: [{ from: 1, to: 2, n: part(20) }, { from: 3, to: 5, n: part(25) }, { from: 6, to: 9, n: part(10) }, { from: 10, to: null, n: part(4) }],
+    empty: part(9), changed: part(5), short: part(7),
   };
 }
 
@@ -231,6 +244,7 @@ export function dashboardFixture(req: DashRequest, ownerDay = true): Dashboard {
   return {
     ...d,
     shop: shopIn(ds.length),
+    adventure: gameIn(ds.length),
     people: { ...d.people, new_per_day, clock: { offset_min: 540, from }, new_countries, trials_started, trials },
     activity: { ...d.activity, active_countries: inCountries(active), came_back },
     pets: { ...d.pets, got, in_use: PETS.map((pet, i) => ({ pet, n: onScreen[i] ?? 0 })).filter((p) => p.n > 0) },
